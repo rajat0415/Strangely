@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 export function Header({ right = null }) {
   return (
     <header className="w-full border-b border-light-surface-container-highest bg-light-surface">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
         <Link
           to="/"
           className="inline-flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded"

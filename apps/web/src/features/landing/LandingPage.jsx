@@ -25,24 +25,24 @@ export function LandingPage() {
     <div className="min-h-screen flex flex-col">
       <Header right={<OnlineBadge />} />
 
-      <main className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-12 sm:py-16">
-        <div className="w-full max-w-xl flex flex-col items-center text-center gap-8 sm:gap-10">
-          <div className="flex flex-col items-center gap-4">
-            <h1 className="font-display text-display-lg-mobile sm:text-display-lg text-light-on-surface text-balance">
+      <main className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-4 sm:py-6">
+        <div className="w-full max-w-xl flex flex-col items-center text-center gap-4 sm:gap-5">
+          <div className="flex flex-col items-center gap-2">
+            <h1 className="font-display text-display-lg-mobile sm:text-headline-lg text-light-on-surface text-balance">
               The world is one conversation away.
             </h1>
-            <p className="font-body text-body-lg text-light-on-surface-variant max-w-md text-pretty">
+            <p className="font-body text-body-md sm:text-body-lg text-light-on-surface-variant max-w-md text-pretty">
               Meet someone new anywhere in the world in seconds. Real-time, one-on-one text
               conversations with zero sign-up friction.
             </p>
           </div>
 
-          <article className="w-full bg-light-surface-container-lowest border border-light-surface-container-highest rounded-lg p-5 sm:p-8 text-left flex flex-col gap-6">
+          <article className="w-full bg-light-surface-container-lowest border border-light-surface-container-highest rounded-lg p-4 sm:p-6 text-left flex flex-col gap-4">
             <SelfGenderPreference />
             <LocationPreference />
             <GenderPreference />
 
-            <footer className="pt-2 flex flex-col items-center gap-3.5">
+            <footer className="pt-1 flex flex-col items-center gap-2.5">
               <Button className="w-full" onClick={handleStartChatting} disabled={!selfGender}>
                 Start chatting
                 <ArrowRight size={18} aria-hidden="true" />
@@ -65,15 +65,14 @@ export function LandingPage() {
           <div className="flex items-start gap-2 text-left max-w-md">
             <ShieldCheck size={18} className="text-light-on-surface-variant shrink-0 mt-0.5" aria-hidden="true" />
             <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
-              Strangely is intended for people 18 and older. We cannot verify self-declared age or
-              identity — never share personal information, and use the report button if something
-              feels wrong. See our{' '}
+              For ages 18+. We can&apos;t verify identity, so never share personal info — use the
+              report button if something feels wrong. See{' '}
               <Link to="/terms" className="underline hover:text-light-on-surface">
                 Terms
               </Link>{' '}
-              and{' '}
+              &amp;{' '}
               <Link to="/privacy" className="underline hover:text-light-on-surface">
-                Privacy Policy
+                Privacy
               </Link>
               .
             </p>
