@@ -39,13 +39,32 @@ describe('chat.store', () => {
     vi.restoreAllMocks()
   })
 
-  it('start() resets to a clean connected conversation when the room has no history', async () => {
+  it('start() resets to a clean conversation (plus a connected-notice) when the room has no history', async () => {
     useChatStore.setState({ messages: [{ id: 'old', kind: 'incoming', text: 'leftover' }] })
     await useChatStore.getState().start()
 
     const state = useChatStore.getState()
     expect(state.status).toBe('connected')
-    expect(state.messages).toHaveLength(0)
+    expect(state.messages).toHaveLength(1)
+    expect(state.messages[0]).toMatchObject({ kind: 'system' })
+  })
+
+  it("start() seeds a 'connected' system notice naming the partner's country, for a fresh (history-less) match", async () => {
+    await useChatStore.getState().start('Japan')
+
+    const state = useChatStore.getState()
+    expect(state.messages).toEqual([
+      { id: 'system-connected', kind: 'system', text: 'Connected with a stranger from Japan. Say hello.' },
+    ])
+  })
+
+  it('does not re-seed the connected notice when recovered history already exists', async () => {
+    getChatHistory.mockResolvedValue([{ id: 'm1', text: 'hi', timestamp: 1, kind: 'incoming' }])
+
+    await useChatStore.getState().start('Japan')
+
+    const state = useChatStore.getState()
+    expect(state.messages).toEqual([{ id: 'm1', text: 'hi', timestamp: 1, kind: 'incoming' }])
   })
 
   it('start() goes through a loading state while history is being fetched', () => {
@@ -74,14 +93,15 @@ describe('chat.store', () => {
     expect(state.messages).toEqual(history)
   })
 
-  it('start() still reaches connected (with no messages) if history fetch fails', async () => {
+  it('start() still reaches connected (with just the notice) if history fetch fails', async () => {
     getChatHistory.mockRejectedValue(new Error('SERVER_ERROR'))
 
     await useChatStore.getState().start()
 
     const state = useChatStore.getState()
     expect(state.status).toBe('connected')
-    expect(state.messages).toEqual([])
+    expect(state.messages).toHaveLength(1)
+    expect(state.messages[0].kind).toBe('system')
   })
 
   it('reset() during an in-flight start() prevents the fetched history from overwriting it', async () => {
@@ -98,40 +118,49 @@ describe('chat.store', () => {
     expect(state.messages).toEqual([])
   })
 
+  // These tests are about sendMessage/end/typing/push-event behavior, not the
+  // connected-notice itself — seeding one pre-existing history message (as a
+  // recovered room would have) keeps that notice out of the way so message
+  // indices below stay simple.
+  const seedHistory = [{ id: 'seed', kind: 'incoming', text: 'seed', timestamp: 0 }]
+
   it('sendMessage appends an optimistic outgoing message, then confirms it on ack', async () => {
+    getChatHistory.mockResolvedValue(seedHistory)
     await useChatStore.getState().start()
     sendChatMessage.mockResolvedValue({ ok: true, timestamp: 12345, duplicate: false })
 
     const promise = useChatStore.getState().sendMessage('hello there')
 
     let state = useChatStore.getState()
-    expect(state.messages).toHaveLength(1)
-    expect(state.messages[0]).toMatchObject({ kind: 'outgoing', text: 'hello there', pending: true })
+    expect(state.messages).toHaveLength(2)
+    expect(state.messages[1]).toMatchObject({ kind: 'outgoing', text: 'hello there', pending: true })
 
     await promise
 
     state = useChatStore.getState()
-    expect(state.messages[0].pending).toBe(false)
-    expect(state.messages[0].timestamp).toBe(12345)
+    expect(state.messages[1].pending).toBe(false)
+    expect(state.messages[1].timestamp).toBe(12345)
     expect(sendChatMessage).toHaveBeenCalledWith({ text: 'hello there', clientMessageId: expect.any(String) })
   })
 
   it('marks a message failed if the server rejects it', async () => {
+    getChatHistory.mockResolvedValue(seedHistory)
     await useChatStore.getState().start()
     sendChatMessage.mockRejectedValue(new Error('NO_ACTIVE_ROOM'))
 
     await useChatStore.getState().sendMessage('hello')
 
     const state = useChatStore.getState()
-    expect(state.messages[0].failed).toBe(true)
-    expect(state.messages[0].pending).toBe(false)
+    expect(state.messages[1].failed).toBe(true)
+    expect(state.messages[1].pending).toBe(false)
   })
 
   it('ignores blank messages', async () => {
+    getChatHistory.mockResolvedValue(seedHistory)
     await useChatStore.getState().start()
     useChatStore.getState().sendMessage('   ')
 
-    expect(useChatStore.getState().messages).toHaveLength(0)
+    expect(useChatStore.getState().messages).toHaveLength(1)
     expect(sendChatMessage).not.toHaveBeenCalled()
   })
 
@@ -144,23 +173,25 @@ describe('chat.store', () => {
   })
 
   it('a chat:message push event appends an incoming message and clears the typing flag', async () => {
+    getChatHistory.mockResolvedValue(seedHistory)
     await useChatStore.getState().start()
     useChatStore.setState({ partnerTyping: true })
 
     handlers.message({ id: 'srv-1', text: 'hi back', timestamp: 999 })
 
     const state = useChatStore.getState()
-    expect(state.messages).toHaveLength(1)
-    expect(state.messages[0]).toEqual({ id: 'srv-1', kind: 'incoming', text: 'hi back', timestamp: 999 })
+    expect(state.messages).toHaveLength(2)
+    expect(state.messages[1]).toEqual({ id: 'srv-1', kind: 'incoming', text: 'hi back', timestamp: 999 })
     expect(state.partnerTyping).toBe(false)
   })
 
   it('does not duplicate an already-seen incoming message id', async () => {
+    getChatHistory.mockResolvedValue(seedHistory)
     await useChatStore.getState().start()
     handlers.message({ id: 'srv-1', text: 'hi', timestamp: 1 })
     handlers.message({ id: 'srv-1', text: 'hi', timestamp: 1 })
 
-    expect(useChatStore.getState().messages).toHaveLength(1)
+    expect(useChatStore.getState().messages).toHaveLength(2)
   })
 
   it('partner-typing and partner-typing-stop push events toggle partnerTyping', () => {

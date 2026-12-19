@@ -62,11 +62,12 @@ describe('matchmaking.store', () => {
   })
 
   it('applies a matchmaking:matched push event regardless of which socket triggered it', () => {
-    handlers.matched({ roomId: 'room-1', partner: { country: 'JP' } })
+    handlers.matched({ roomId: 'room-1', createdAt: 12345, partner: { country: 'JP' } })
 
     const state = useMatchmakingStore.getState()
     expect(state.status).toBe('matched')
     expect(state.roomId).toBe('room-1')
+    expect(state.roomCreatedAt).toBe(12345)
     expect(state.partner).toEqual({ country: 'JP' })
   })
 
@@ -148,6 +149,7 @@ describe('matchmaking.store', () => {
       getMatchmakingState.mockResolvedValue({
         status: 'matched',
         roomId: 'room-1',
+        createdAt: 12345,
         partner: { country: 'JP' },
       })
 
@@ -156,6 +158,7 @@ describe('matchmaking.store', () => {
       const state = useMatchmakingStore.getState()
       expect(state.status).toBe('matched')
       expect(state.roomId).toBe('room-1')
+      expect(state.roomCreatedAt).toBe(12345)
       expect(state.partner).toEqual({ country: 'JP' })
     })
 

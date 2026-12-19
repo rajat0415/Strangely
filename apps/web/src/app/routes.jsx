@@ -7,6 +7,7 @@ import { ChatPage } from '../features/chat/ChatPage.jsx'
 import { DisconnectedPage } from '../features/chat/DisconnectedPage.jsx'
 import { TermsPage } from '../features/legal/TermsPage.jsx'
 import { PrivacyPage } from '../features/legal/PrivacyPage.jsx'
+import { GuidelinesPage } from '../features/legal/GuidelinesPage.jsx'
 
 export const router = createBrowserRouter([
   { path: '/', element: <LandingPage /> },
@@ -16,4 +17,5 @@ export const router = createBrowserRouter([
   { path: '/disconnected', element: <DisconnectedPage /> },
   { path: '/terms', element: <TermsPage /> },
   { path: '/privacy', element: <PrivacyPage /> },
+  { path: '/guidelines', element: <GuidelinesPage /> },
 ])

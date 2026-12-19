@@ -35,8 +35,13 @@ export const useChatStore = create((set, get) => ({
    * which case this is, so both paths share one code path: a fresh room's
    * history is simply empty. Goes through 'loading' first so the UI never
    * shows an empty conversation before restored messages arrive.
+   *
+   * `partnerCountryName` seeds a one-time "Connected with a stranger from
+   * X. Say hello." system notice — but only when history comes back empty,
+   * i.e. a genuinely fresh match. A recovered conversation already has
+   * messages, so it isn't shown again after a refresh.
    */
-  async start() {
+  async start(partnerCountryName) {
     set({ status: 'loading', messages: [], partnerTyping: false })
     let messages = []
     try {
@@ -48,6 +53,13 @@ export const useChatStore = create((set, get) => ({
     // If reset()/end() ran while this fetch was in flight (e.g. Next/End
     // Chat clicked immediately), don't resurrect a stale conversation.
     if (get().status !== 'loading') return
+
+    if (messages.length === 0) {
+      const text = partnerCountryName
+        ? `Connected with a stranger from ${partnerCountryName}. Say hello.`
+        : 'Connected with a stranger. Say hello.'
+      messages = [{ id: 'system-connected', kind: 'system', text }]
+    }
     set({ status: 'connected', messages })
   },
 

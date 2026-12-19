@@ -151,6 +151,21 @@ describe('landing -> searching -> chat navigation', () => {
     })
   })
 
+  it('reports a stranger via the inline confirm banner', async () => {
+    useMatchmakingStore.setState({ status: 'matched', roomId: 'room-1', partner: { country: 'JP' } })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderApp('/chat')
+
+    await user.click(screen.getByRole('button', { name: /report stranger/i }))
+    expect(screen.getByText(/report this conversation and disconnect/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /report & leave/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText(/report submitted/i)).toBeInTheDocument()
+    })
+  })
+
   it('a matchmaking:partner-disconnected event while chatting moves to the disconnected screen', async () => {
     useMatchmakingStore.setState({ status: 'matched', roomId: 'room-1', partner: { country: 'JP' } })
     renderApp('/chat')

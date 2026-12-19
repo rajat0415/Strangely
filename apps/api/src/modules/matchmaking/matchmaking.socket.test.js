@@ -102,6 +102,8 @@ describe('matchmaking socket integration', () => {
     expect(bMatchedEvent.roomId).toBe(bAck.roomId)
     expect(aMatchedEvent.partner.country).toBe('JP')
     expect(bMatchedEvent.partner.country).toBe('US')
+    expect(typeof aMatchedEvent.createdAt).toBe('number')
+    expect(aMatchedEvent.createdAt).toBe(bMatchedEvent.createdAt)
   })
 
   it('cancelling a search notifies the caller and clears their state', async () => {
@@ -176,8 +178,20 @@ describe('matchmaking socket integration', () => {
       const aState = await ack(a.client, 'matchmaking:state', {})
       const bState = await ack(b.client, 'matchmaking:state', {})
 
-      expect(aState).toEqual({ ok: true, status: 'matched', roomId: bAck.roomId, partner: { country: 'JP' } })
-      expect(bState).toEqual({ ok: true, status: 'matched', roomId: bAck.roomId, partner: { country: 'US' } })
+      expect(aState).toEqual({
+        ok: true,
+        status: 'matched',
+        roomId: bAck.roomId,
+        createdAt: expect.any(Number),
+        partner: { country: 'JP' },
+      })
+      expect(bState).toEqual({
+        ok: true,
+        status: 'matched',
+        roomId: bAck.roomId,
+        createdAt: expect.any(Number),
+        partner: { country: 'US' },
+      })
     })
 
     it('ignores a forged sessionId/roomId in the payload and only ever reports the authenticated caller\'s own state', async () => {

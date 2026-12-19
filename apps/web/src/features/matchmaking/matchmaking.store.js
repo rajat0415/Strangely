@@ -13,13 +13,14 @@ import {
 export const useMatchmakingStore = create((set, get) => ({
   status: 'idle', // 'idle' | 'searching' | 'matched' | 'cancelled' | 'error'
   roomId: null,
+  roomCreatedAt: null, // server-assigned room creation time (ms epoch); survives a refresh
   partner: null, // { country }
   errorMessage: null,
 
   async start(attrs) {
     if (get().status === 'searching') return // guard against duplicate starts
 
-    set({ status: 'searching', roomId: null, partner: null, errorMessage: null })
+    set({ status: 'searching', roomId: null, roomCreatedAt: null, partner: null, errorMessage: null })
 
     try {
       // The server emits matchmaking:matched (handled below) before this ack
@@ -37,11 +38,11 @@ export const useMatchmakingStore = create((set, get) => ({
     } catch {
       // best-effort — fall through to local reset regardless
     }
-    set({ status: 'cancelled', roomId: null, partner: null, errorMessage: null })
+    set({ status: 'cancelled', roomId: null, roomCreatedAt: null, partner: null, errorMessage: null })
   },
 
   reset() {
-    set({ status: 'idle', roomId: null, partner: null, errorMessage: null })
+    set({ status: 'idle', roomId: null, roomCreatedAt: null, partner: null, errorMessage: null })
   },
 
   /** Read-only recovery after a (re)connect — e.g. right after a page
@@ -53,16 +54,22 @@ export const useMatchmakingStore = create((set, get) => ({
     try {
       const result = await getMatchmakingState()
       if (result.status === 'searching') {
-        set({ status: 'searching', roomId: null, partner: null, errorMessage: null })
+        set({ status: 'searching', roomId: null, roomCreatedAt: null, partner: null, errorMessage: null })
       } else if (result.status === 'matched') {
-        set({ status: 'matched', roomId: result.roomId, partner: result.partner ?? null, errorMessage: null })
+        set({
+          status: 'matched',
+          roomId: result.roomId,
+          roomCreatedAt: result.createdAt ?? null,
+          partner: result.partner ?? null,
+          errorMessage: null,
+        })
       } else {
-        set({ status: 'idle', roomId: null, partner: null, errorMessage: null })
+        set({ status: 'idle', roomId: null, roomCreatedAt: null, partner: null, errorMessage: null })
       }
     } catch {
       // best-effort — if the query fails, fall back to idle rather than
       // leaving the UI stuck on a loading state indefinitely.
-      set({ status: 'idle', roomId: null, partner: null, errorMessage: null })
+      set({ status: 'idle', roomId: null, roomCreatedAt: null, partner: null, errorMessage: null })
     }
   },
 }))
@@ -70,16 +77,16 @@ export const useMatchmakingStore = create((set, get) => ({
 // Registered once at module load — these are server-pushed events, not
 // responses to a specific start()/cancel() call, so they must be handled
 // for the lifetime of the socket rather than per-component.
-onMatchmakingMatched(({ roomId, partner }) => {
-  useMatchmakingStore.setState({ status: 'matched', roomId, partner, errorMessage: null })
+onMatchmakingMatched(({ roomId, createdAt, partner }) => {
+  useMatchmakingStore.setState({ status: 'matched', roomId, roomCreatedAt: createdAt ?? null, partner, errorMessage: null })
 })
 
 onMatchmakingCancelled(() => {
-  useMatchmakingStore.setState({ status: 'cancelled', roomId: null, partner: null, errorMessage: null })
+  useMatchmakingStore.setState({ status: 'cancelled', roomId: null, roomCreatedAt: null, partner: null, errorMessage: null })
 })
 
 onPartnerDisconnected(() => {
-  useMatchmakingStore.setState({ status: 'cancelled', roomId: null, partner: null, errorMessage: null })
+  useMatchmakingStore.setState({ status: 'cancelled', roomId: null, roomCreatedAt: null, partner: null, errorMessage: null })
 })
 
 onMatchmakingError(({ error } = {}) => {

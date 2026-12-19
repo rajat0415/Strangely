@@ -3,7 +3,7 @@ import { SOCKET_EVENTS } from '@anonymous-chat/shared'
 import { getIO } from '../../sockets/ioRegistry.js'
 import { getSessionCountry } from '../session/session.service.js'
 import { attemptMatch } from './matchmaking.engine.js'
-import { getState, releaseSession } from './matchmaking.repository.js'
+import { getRoom, getState, releaseSession } from './matchmaking.repository.js'
 import { validateMatchmakingAttributes } from './matchmaking.validation.js'
 
 function sessionRoom(sessionId) {
@@ -23,12 +23,17 @@ export async function start(sessionId, rawPayload, country) {
   const io = getIO()
 
   if (result.status === 'matched') {
+    const room = await getRoom(result.roomId)
+    const createdAt = room?.createdAt ?? Date.now()
+
     io.to(sessionRoom(sessionId)).emit(SOCKET_EVENTS.SERVER.MATCHMAKING_MATCHED, {
       roomId: result.roomId,
+      createdAt,
       partner: { country: result.partnerCountry },
     })
     io.to(sessionRoom(result.partnerSessionId)).emit(SOCKET_EVENTS.SERVER.MATCHMAKING_MATCHED, {
       roomId: result.roomId,
+      createdAt,
       partner: { country },
     })
     return { status: 'matched', roomId: result.roomId }
@@ -78,8 +83,11 @@ export async function getCurrentState(sessionId) {
   if (state.status === 'searching') return { status: 'searching' }
 
   if (state.status === 'matched') {
-    const country = await getSessionCountry(state.partnerSessionId)
-    return { status: 'matched', roomId: state.roomId, partner: { country } }
+    const [country, room] = await Promise.all([
+      getSessionCountry(state.partnerSessionId),
+      getRoom(state.roomId),
+    ])
+    return { status: 'matched', roomId: state.roomId, createdAt: room?.createdAt, partner: { country } }
   }
 
   return { status: 'idle' }

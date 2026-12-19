@@ -15,6 +15,12 @@ export function Footer() {
             Privacy
           </Link>
           <Link
+            to="/guidelines"
+            className="font-body text-body-sm text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
+          >
+            Guidelines
+          </Link>
+          <Link
             to="/terms"
             className="font-body text-body-sm text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
           >

@@ -36,8 +36,11 @@ Sent to the caller's own session room after a `matchmaking:start` call when no c
 Sent to **both** sides' session rooms the instant a match is reserved — including the side that called `matchmaking:start` itself (the ack for that call also resolves, but this event is the single source of truth both UIs react to).
 
 ```js
-socket.on('matchmaking:matched', ({ roomId, partner }) => {
+socket.on('matchmaking:matched', ({ roomId, createdAt, partner }) => {
   // roomId: string
+  // createdAt: number (ms epoch) — the room's server-assigned creation time,
+  // identical for both sides; lets the UI show a "session active" duration
+  // that survives a refresh (vs. a client-side timer that would reset to 0).
   // partner: { country: string | null } — the OTHER side's attrs only;
   // never includes a session id, secret, IP, or precise location.
 })
@@ -94,7 +97,7 @@ Dual-purpose: ends an in-progress search OR leaves an active matched room. Idemp
 socket.emit('matchmaking:state', {}, (ack) => {
   // ack: { ok: true, status: 'idle' }
   //     | { ok: true, status: 'searching' }
-  //     | { ok: true, status: 'matched', roomId, partner: { country } }
+  //     | { ok: true, status: 'matched', roomId, createdAt, partner: { country } }
   //     | { ok: false, error: 'SERVER_ERROR' }
 })
 ```

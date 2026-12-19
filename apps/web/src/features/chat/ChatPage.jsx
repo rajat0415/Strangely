@@ -1,20 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import { Flag } from 'lucide-react'
 
+import { Button } from '../../components/ui/Button.jsx'
 import { ChatHeader } from './components/ChatHeader.jsx'
 import { ChatActions } from './components/ChatActions.jsx'
 import { MessageList } from './components/MessageList.jsx'
 import { ChatInput } from './components/ChatInput.jsx'
+import { SessionBar } from './components/SessionBar.jsx'
 import { useChatStore } from './chat.store.js'
 import { useMatchmakingStore } from '../matchmaking/matchmaking.store.js'
 import { COUNTRIES } from '../preferences/preferences.store.js'
 import { countryCodeToFlag } from '../../lib/countryFlag.js'
-import { ReportModal } from '../safety/components/ReportModal.jsx'
+import { submitReport } from '../safety/services/moderation.mock.js'
 
 export function ChatPage() {
   const navigate = useNavigate()
   const matchStatus = useMatchmakingStore((s) => s.status)
   const partner = useMatchmakingStore((s) => s.partner)
+  const roomCreatedAt = useMatchmakingStore((s) => s.roomCreatedAt)
   const matchmakingCancel = useMatchmakingStore((s) => s.cancel)
 
   const chatStatus = useChatStore((s) => s.status)
@@ -27,19 +31,22 @@ export function ChatPage() {
   const chatEnd = useChatStore((s) => s.end)
   const chatReset = useChatStore((s) => s.reset)
 
-  const [reportOpen, setReportOpen] = useState(false)
-  const [reportBanner, setReportBanner] = useState(false)
+  const [reportStep, setReportStep] = useState('idle') // 'idle' | 'confirm' | 'submitted'
   const startedRef = useRef(false)
   // Set right before Next/End trigger their own cancel + navigate, so the
   // effect below doesn't race them with its own "partner left" redirect.
   const selfEndedRef = useRef(false)
+
+  const partnerCountryName = partner?.country
+    ? COUNTRIES.find((c) => c.code === partner.country)?.name || partner.country
+    : null
 
   // Drives the actual conversation screen purely off matchmaking status —
   // there is no independent mock "connected" state anymore.
   useEffect(() => {
     if (matchStatus === 'matched' && !startedRef.current) {
       startedRef.current = true
-      chatStart()
+      chatStart(partnerCountryName)
     }
     if (matchStatus === 'cancelled') {
       chatEnd()
@@ -48,7 +55,7 @@ export function ChatPage() {
     if (matchStatus === 'idle') {
       navigate('/', { replace: true })
     }
-  }, [matchStatus, chatStart, chatEnd, navigate])
+  }, [matchStatus, partnerCountryName, chatStart, chatEnd, navigate])
 
   useEffect(() => {
     return () => {
@@ -63,9 +70,8 @@ export function ChatPage() {
     return <Navigate to="/" replace />
   }
 
-  const countryName = partner?.country ? COUNTRIES.find((c) => c.code === partner.country)?.name : null
   const stranger = partner
-    ? { country: countryName || partner.country, flag: countryCodeToFlag(partner.country) }
+    ? { country: partnerCountryName || partner.country, flag: countryCodeToFlag(partner.country) }
     : null
 
   async function handleNext() {
@@ -82,9 +88,17 @@ export function ChatPage() {
     navigate('/disconnected')
   }
 
-  function handleReportSubmitted() {
-    setReportOpen(false)
-    setReportBanner(true)
+  function handleReportToggle() {
+    setReportStep((step) => (step === 'confirm' ? 'idle' : 'confirm'))
+  }
+
+  function handleReportCancel() {
+    setReportStep('idle')
+  }
+
+  async function handleReportConfirm() {
+    await submitReport({ reason: 'other', details: '' })
+    setReportStep('submitted')
   }
 
   const disabled = chatStatus !== 'connected'
@@ -94,6 +108,8 @@ export function ChatPage() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SessionBar roomCreatedAt={roomCreatedAt} />
+
       <main className="flex-1 flex flex-col sm:py-6 sm:px-6">
         <div className="flex-1 w-full max-w-3xl mx-auto bg-light-surface-container-lowest sm:border sm:border-light-surface-container-highest sm:rounded-lg flex flex-col justify-between">
           <ChatHeader stranger={stranger} status={headerStatus} />
@@ -102,12 +118,29 @@ export function ChatPage() {
             <ChatActions
               onNext={handleNext}
               onDisconnect={handleDisconnect}
-              onReport={() => setReportOpen(true)}
+              onReport={handleReportToggle}
               disabled={disabled}
             />
           </div>
 
-          {reportBanner ? (
+          {reportStep === 'confirm' ? (
+            <div className="px-4 sm:px-6 py-3 bg-light-error-container border-b border-light-surface-container-high flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-light-on-error-container">
+                <Flag size={18} aria-hidden="true" />
+                <span className="font-body text-body-sm">Report this conversation and disconnect?</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="secondary" onClick={handleReportCancel}>
+                  Cancel
+                </Button>
+                <Button size="sm" variant="danger" onClick={handleReportConfirm}>
+                  Report &amp; leave
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {reportStep === 'submitted' ? (
             <div className="px-4 sm:px-6 py-3 bg-light-error-container border-b border-light-surface-container-high flex items-center justify-center">
               <span className="font-body text-body-sm text-light-on-error-container">
                 Report submitted. Thanks for helping keep Strangely safe.
@@ -133,12 +166,6 @@ export function ChatPage() {
           />
         </div>
       </main>
-
-      <ReportModal
-        open={reportOpen}
-        onClose={() => setReportOpen(false)}
-        onSubmitted={handleReportSubmitted}
-      />
     </div>
   )
 }
