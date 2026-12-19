@@ -28,7 +28,11 @@ These are different origins that share a parent domain — the cookie configurat
 3. Add Render's outbound IPs (or `0.0.0.0/0` for simplicity, tightened later) to Atlas's Network Access list.
 4. Set `MONGODB_URI` in Render's environment variables, and set `MONGO_OPTIONAL=false` in production — don't silently run without it once moderation (Phase 6) depends on it.
 
-## Cookie & CORS configuration for cross-subdomain cookies
+## Cookie & CORS configuration
+
+There are two supported topologies, depending on whether the frontend and backend share a parent domain.
+
+### Option A — shared parent domain (recommended once you have a custom domain)
 
 Because the frontend and backend are different origins under the same parent domain, the session cookie must be scoped to the shared parent so the backend subdomain can read a cookie set while the browser is on the frontend subdomain:
 
@@ -40,12 +44,27 @@ FRONTEND_ORIGIN=https://yourdomain.com
 CORS_ORIGINS=https://yourdomain.com
 ```
 
-Notes:
-
 - The leading `.` on `SESSION_COOKIE_DOMAIN` is what makes the cookie valid across `yourdomain.com` and `api.yourdomain.com`.
-- `SameSite=Lax` works here because this is a top-level navigation + same-site (same registrable domain) subdomain setup, not a true cross-site one. If the frontend and backend ever end up on genuinely unrelated domains, you'd need `SameSite=None; Secure` instead, plus revisit the CSRF guard in `docs/security.md`.
+- `SameSite=Lax` works here because this is a same-site (same registrable domain) subdomain setup, not a true cross-site one.
+
+### Option B — unrelated domains, no shared parent (e.g. free `*.vercel.app` + `*.onrender.com`)
+
+This is the common starting point before buying a custom domain. `SameSite=Lax` does **not** work here — Lax cookies are only sent on top-level navigations, never on the cross-site `fetch`/Socket.IO handshake requests this app depends on, so session init would silently never receive the cookie. Use instead:
+
+```
+SESSION_COOKIE_SAME_SITE=none
+SESSION_COOKIE_SECURE=true
+SESSION_COOKIE_DOMAIN=        # leave blank — there is no parent domain to scope it to
+FRONTEND_ORIGIN=https://your-app.vercel.app
+CORS_ORIGINS=https://your-app.vercel.app
+```
+
+See `docs/security.md` for why `SameSite=None` shifts more CSRF-mitigation weight onto the `X-Requested-With` header check.
+
+### Both options
+
 - `credentials: 'include'` (frontend fetch calls) and `cors({ credentials: true, origin: config.corsOrigins })` (backend) must both be set for the cookie to flow at all — already done in this codebase.
-- `validateConfig()` (`apps/api/src/config/index.js`) refuses to start in `NODE_ENV=production` unless `SESSION_COOKIE_DOMAIN`, `SESSION_COOKIE_SECURE=true`, `FRONTEND_ORIGIN`, `REDIS_URL`, `MONGODB_URI`, and a non-default `SESSION_SECRET_PEPPER` are all set — this is intentional, to fail loudly instead of deploying with insecure defaults.
+- `validateConfig()` (`apps/api/src/config/index.js`) refuses to start in `NODE_ENV=production` unless `SESSION_COOKIE_SECURE=true`, `FRONTEND_ORIGIN`, `REDIS_URL`, `MONGODB_URI`, and a non-default `SESSION_SECRET_PEPPER` are all set, **and** — only when `SESSION_COOKIE_SAME_SITE=lax` — that `SESSION_COOKIE_DOMAIN` is also set (Option A). Option B's blank domain is intentionally allowed once `SESSION_COOKIE_SAME_SITE=none` is set. This is designed to fail loudly instead of deploying with insecure or silently-broken defaults.
 
 ## Render (backend)
 

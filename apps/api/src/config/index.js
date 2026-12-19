@@ -67,12 +67,28 @@ export function validateConfig() {
   if (!process.env.REDIS_URL) problems.push('REDIS_URL is required in production')
   if (!config.mongoUri) problems.push('MONGODB_URI is required in production')
   if (!process.env.FRONTEND_ORIGIN) problems.push('FRONTEND_ORIGIN is required in production')
-  if (!config.sessionCookieDomain) problems.push('SESSION_COOKIE_DOMAIN is required in production')
   if (!process.env.SESSION_SECRET_PEPPER || process.env.SESSION_SECRET_PEPPER === 'dev-only-insecure-pepper') {
     problems.push('SESSION_SECRET_PEPPER must be set to a strong, unique value in production')
   }
   if (!config.sessionCookieSecure) {
     problems.push('SESSION_COOKIE_SECURE must be true in production')
+  }
+
+  // Two valid production topologies:
+  // 1. Frontend and backend share a parent domain (SESSION_COOKIE_SAME_SITE=lax,
+  //    SESSION_COOKIE_DOMAIN=.yourdomain.com) — the default/recommended setup.
+  // 2. Frontend and backend are on genuinely unrelated domains (e.g. a
+  //    *.vercel.app frontend + a *.onrender.com backend, no shared parent) —
+  //    requires SESSION_COOKIE_SAME_SITE=none (Lax cookies are never sent on
+  //    cross-site fetch/XHR/WebSocket handshakes, only top-level navigations)
+  //    and SESSION_COOKIE_DOMAIN left blank, since there's no parent domain to
+  //    scope it to.
+  if (config.sessionCookieSameSite === 'lax' && !config.sessionCookieDomain) {
+    problems.push(
+      'SESSION_COOKIE_DOMAIN is required in production when SESSION_COOKIE_SAME_SITE=lax. ' +
+        'If the frontend and backend are on unrelated domains with no shared parent, set ' +
+        'SESSION_COOKIE_SAME_SITE=none instead and leave SESSION_COOKIE_DOMAIN blank.'
+    )
   }
 
   if (problems.length > 0) {

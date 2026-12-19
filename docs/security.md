@@ -8,6 +8,22 @@
 - **Cookie**: `HttpOnly` (unreadable to page JS — mitigates XSS token theft), `SameSite=Lax` by default (`SESSION_COOKIE_SAME_SITE`), `Secure` in production (`SESSION_COOKIE_SECURE`, enforced by `validateConfig()`), scoped `path: '/'`, TTL-bound `maxAge`.
 - The session token is **never** present in any JSON response body, URL, query string, or log line. Routes return only `sessionRef` (the non-secret `sessionId`), `createdAt`, `expiresAt`.
 
+### Cookie config for cross-site deployments (no shared parent domain)
+
+`docs/deployment.md`'s primary setup assumes the frontend and backend share a parent domain (`yourdomain.com` + `api.yourdomain.com`), using `SameSite=Lax` + a shared-parent `SESSION_COOKIE_DOMAIN`. If instead the frontend and backend are on genuinely unrelated domains — e.g. a free `*.vercel.app` frontend and a free `*.onrender.com` backend, which is the common path for a side project before buying a custom domain — that setup does **not** work: `SameSite=Lax` cookies are only sent on top-level navigations, never on cross-site `fetch`/XHR/Socket.IO handshakes, so session init would silently never see the cookie.
+
+For that topology instead set:
+
+```
+SESSION_COOKIE_SAME_SITE=none
+SESSION_COOKIE_SECURE=true
+SESSION_COOKIE_DOMAIN=        # left blank — no parent domain to scope to
+FRONTEND_ORIGIN=https://your-app.vercel.app
+CORS_ORIGINS=https://your-app.vercel.app
+```
+
+`validateConfig()` enforces this distinction: it requires `SESSION_COOKIE_DOMAIN` only when `SESSION_COOKIE_SAME_SITE=lax`, and allows it blank when `SESSION_COOKIE_SAME_SITE=none` (which still requires `SESSION_COOKIE_SECURE=true`, already enforced separately). `SameSite=None` is a genuine, intentional cross-site cookie — the CSRF mitigation (`X-Requested-With` header check, see below) carries more weight in this topology than in the shared-parent-domain one, since `SameSite=Lax`'s own partial CSRF protection no longer applies at all.
+
 ## CORS vs CSRF
 
 CORS controls which origins JavaScript can read cross-origin responses from — it does **not** stop a cross-site `<form>` POST or `fetch()` with `mode: 'no-cors'` from firing with the browser's cookies attached. As defense-in-depth beyond `SameSite=Lax`:
