@@ -17,3 +17,30 @@
 body {
   @apply bg-light-surface text-light-on-surface font-body antialiased;
 }
+
+@keyframes strangely-ripple {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+.ripple-ring {
+  animation: strangely-ripple 2.4s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+.ripple-ring-delayed {
+  animation: strangely-ripple 2.4s cubic-bezier(0.2, 0, 0, 1) 1.2s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ripple-ring,
+  .ripple-ring-delayed {
+    animation: none;
+    opacity: 0.25;
+  }
+}

@@ -11,14 +11,21 @@
   },
   "dependencies": {
     "@anonymous-chat/shared": "*",
+    "@socket.io/redis-adapter": "^8.3.0",
+    "cookie": "^1.0.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
+    "ioredis": "^5.4.2",
+    "mongoose": "^8.9.3",
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
-    "supertest": "^7.0.0"
+    "socket.io-client": "^4.8.1",
+    "supertest": "^7.0.0",
+    "vitest": "^2.1.8"
   }
 }

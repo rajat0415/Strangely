@@ -1,0 +1,78 @@
+import { config } from '../../config/index.js'
+import {
+  deleteSession,
+  getSessionRecord,
+  putSession,
+  touchSession,
+} from '../../infrastructure/redis/redis.sessions.js'
+import { generateSessionId, generateSessionSecret, hashSecret, secretMatches } from './session.crypto.js'
+
+export function encodeToken(sessionId, secret) {
+  return `${sessionId}.${secret}`
+}
+
+export function decodeToken(token) {
+  if (!token || typeof token !== 'string') return null
+  const separatorIndex = token.indexOf('.')
+  if (separatorIndex <= 0) return null
+
+  const sessionId = token.slice(0, separatorIndex)
+  const secret = token.slice(separatorIndex + 1)
+  if (!sessionId || !secret) return null
+
+  return { sessionId, secret }
+}
+
+export async function createSession() {
+  const sessionId = generateSessionId()
+  const secret = generateSessionSecret()
+  const createdAt = Date.now()
+  const ttlSeconds = config.sessionTtlSeconds
+  const expiresAt = createdAt + ttlSeconds * 1000
+
+  await putSession(sessionId, { secretHash: hashSecret(secret), createdAt, expiresAt }, ttlSeconds)
+
+  return { token: encodeToken(sessionId, secret), sessionId, createdAt, expiresAt }
+}
+
+/**
+ * Validates a bearer token (`{sessionId}.{secret}`) against Redis.
+ * Returns public session info, or null for any invalid/unknown/expired/
+ * tampered token — callers must never distinguish these cases in responses.
+ */
+export async function validateToken(token) {
+  const decoded = decodeToken(token)
+  if (!decoded) return null
+
+  const record = await getSessionRecord(decoded.sessionId)
+  if (!record) return null
+
+  if (!secretMatches(decoded.secret, record.secretHash)) return null
+
+  if (record.expiresAt <= Date.now()) {
+    await deleteSession(decoded.sessionId)
+    return null
+  }
+
+  return { sessionId: decoded.sessionId, createdAt: record.createdAt, expiresAt: record.expiresAt }
+}
+
+/** Sliding-window renewal: extends both the Redis TTL and the stored
+ * expiresAt field used by validateToken. Returns null if the session is
+ * already gone. */
+export async function renewSession(sessionId) {
+  const record = await getSessionRecord(sessionId)
+  if (!record) return null
+
+  const ttlSeconds = config.sessionTtlSeconds
+  const expiresAt = Date.now() + ttlSeconds * 1000
+  await putSession(sessionId, { ...record, expiresAt }, ttlSeconds)
+  return expiresAt
+}
+
+export async function endSession(sessionId) {
+  await deleteSession(sessionId)
+}
+
+// Re-exported for call sites that only need to bump TTL without touching expiresAt.
+export { touchSession }

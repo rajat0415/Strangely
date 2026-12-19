@@ -1,5 +1,12 @@
-import { LandingPage } from '../features/landing/LandingPage.jsx'
+import { RouterProvider } from 'react-router-dom'
+
+import { router } from './routes.jsx'
+import { SessionGate } from './SessionGate.jsx'
 
 export function App() {
-  return <LandingPage />
+  return (
+    <SessionGate>
+      <RouterProvider router={router} />
+    </SessionGate>
+  )
 }
