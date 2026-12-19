@@ -33,7 +33,7 @@ export function ChatHeader({ stranger, status }) {
             ) : null}
           </div>
           <span className="font-body text-body-sm text-light-on-surface-variant">
-            {isConnected ? 'Anonymous connection' : 'Connection ended'}
+            {isConnected ? 'Active now' : 'Connection ended'}
           </span>
         </div>
       </div>
