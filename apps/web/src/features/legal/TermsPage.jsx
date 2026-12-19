@@ -18,8 +18,8 @@ export function TermsPage() {
         information without consent are prohibited and may be reported.
       </p>
       <p>
-        <strong className="text-light-on-surface">Reporting.</strong> You can report or block
-        another participant at any time during a conversation. Reports are reviewed for moderation
+        <strong className="text-light-on-surface">Reporting.</strong> You can report another
+        participant at any time during a conversation. Reports are reviewed for moderation
         purposes.
       </p>
       <p>

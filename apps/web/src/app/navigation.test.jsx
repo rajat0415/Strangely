@@ -9,7 +9,6 @@ const chatHandlers = {}
 vi.mock('../features/matchmaking/services/matchmaking.socket.js', () => ({
   startMatchmaking: vi.fn(() => new Promise(() => {})),
   cancelMatchmaking: vi.fn().mockResolvedValue({ ok: true, status: 'cancelled' }),
-  blockCurrentPartner: vi.fn().mockResolvedValue({ ok: true, status: 'blocked' }),
   onMatchmakingMatched: (handler) => {
     mmHandlers.matched = handler
     return () => delete mmHandlers.matched

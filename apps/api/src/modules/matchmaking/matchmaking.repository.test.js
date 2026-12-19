@@ -7,7 +7,6 @@ import {
   stateKey,
 } from '../../infrastructure/redis/redis.matchmaking.keys.js'
 import {
-  blockSession,
   getRoom,
   getSessionRoomId,
   getState,
@@ -82,16 +81,6 @@ describe('matchmaking.repository (integration, real Redis)', () => {
     // c tries to match with b too, but b is no longer available
     const result = await reserveOrEnqueue('c', attrsB, ['b'])
     expect(result).toEqual({ status: 'searching' })
-  })
-
-  it('skips a candidate blocked in either direction', async () => {
-    await reserveOrEnqueue('b', attrsB, [])
-    await blockSession('a', 'b')
-
-    const result = await reserveOrEnqueue('a', attrsA, ['b'])
-    expect(result).toEqual({ status: 'searching' })
-    // b is untouched, still queued
-    expect(await redis.hget(QUEUE_ATTRS_KEY, 'b')).toBeTruthy()
   })
 
   it('skips a candidate currently in cooldown with the caller', async () => {

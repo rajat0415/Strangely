@@ -5,7 +5,6 @@ import { config } from '../../config/index.js'
 import {
   QUEUE_ATTRS_KEY,
   QUEUE_ORDER_KEY,
-  blockSetKey,
   cooldownKey,
   roomKey,
   sessionRoomKey,
@@ -26,9 +25,9 @@ import { pairKey } from './matching.rules.js'
  * The shortlist itself (preference compatibility) is computed beforehand in
  * JS via matching.rules.js — that's safe because a queued session's
  * declared attributes never change while it waits. What genuinely needs to
- * be atomic is re-verifying *availability* (still queued, not blocked, not
- * in cooldown) and performing the reservation — exactly what this script
- * does, without re-implementing the gender/location rules in Lua.
+ * be atomic is re-verifying *availability* (still queued, not in cooldown)
+ * and performing the reservation — exactly what this script does, without
+ * re-implementing the gender/location rules in Lua.
  *
  * NOT Redis Cluster safe: keys touched span arbitrary session/room ids with
  * no shared hash tag. Fine for a single Redis node (incl. non-clustered
@@ -72,11 +71,9 @@ for i = 1, numCandidates do
         local pk
         if self < candidate then pk = self .. ':' .. candidate else pk = candidate .. ':' .. self end
 
-        local blockedByCandidate = redis.call('SISMEMBER', 'mm:blocks:' .. candidate, self)
-        local blockedBySelf = redis.call('SISMEMBER', 'mm:blocks:' .. self, candidate)
         local inCooldown = redis.call('EXISTS', 'mm:cooldown:' .. pk)
 
-        if blockedByCandidate == 0 and blockedBySelf == 0 and inCooldown == 0 then
+        if inCooldown == 0 then
           redis.call('ZREM', orderKey, candidate)
           redis.call('HDEL', attrsKey, candidate)
 
@@ -226,10 +223,6 @@ export async function scanQueueCandidates(limit = config.matchmakingCandidateSca
       return { sessionId, ...JSON.parse(raw) }
     })
     .filter(Boolean)
-}
-
-export async function blockSession(blockerSessionId, blockedSessionId) {
-  await redis.sadd(blockSetKey(blockerSessionId), blockedSessionId)
 }
 
 export async function isCooldownActive(sessionIdA, sessionIdB) {

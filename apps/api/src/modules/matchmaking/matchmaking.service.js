@@ -2,7 +2,7 @@ import { SOCKET_EVENTS } from '@anonymous-chat/shared'
 
 import { getIO } from '../../sockets/ioRegistry.js'
 import { attemptMatch } from './matchmaking.engine.js'
-import { blockSession, getState, releaseSession } from './matchmaking.repository.js'
+import { releaseSession } from './matchmaking.repository.js'
 import { validateMatchmakingAttributes } from './matchmaking.validation.js'
 
 function sessionRoom(sessionId) {
@@ -61,23 +61,4 @@ export async function handleSessionGone(sessionId) {
     getIO().to(sessionRoom(partnerId)).emit(SOCKET_EVENTS.SERVER.MATCHMAKING_PARTNER_DISCONNECTED)
   }
   return partnerId
-}
-
-/** Blocks the session's current room partner (if any), ending the room and
- * applying the cooldown exactly like a normal disconnect, plus recording
- * the block so the pair is excluded from future matches for as long as
- * this session's block-set entry exists. This is anonymous and session-
- * scoped: a new session (after this one ends) has no memory of the block. */
-export async function blockCurrentPartner(sessionId) {
-  const state = await getState(sessionId)
-  if (!state || state.status !== 'matched' || !state.partnerSessionId) {
-    return { status: 'no_active_room' }
-  }
-
-  const partnerId = state.partnerSessionId
-  await blockSession(sessionId, partnerId)
-  await releaseSession(sessionId)
-  getIO().to(sessionRoom(partnerId)).emit(SOCKET_EVENTS.SERVER.MATCHMAKING_PARTNER_DISCONNECTED)
-
-  return { status: 'blocked' }
 }

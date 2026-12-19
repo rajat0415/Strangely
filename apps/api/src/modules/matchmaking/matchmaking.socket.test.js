@@ -147,23 +147,4 @@ describe('matchmaking socket integration', () => {
     io.in(`session:${a.sessionId}`).disconnectSockets(true)
     await partnerDisconnected
   })
-
-  it('blocking the current partner ends the room and notifies them', async () => {
-    const a = await connectAuthenticated()
-    const b = await connectAuthenticated()
-
-    await ack(a.client, 'matchmaking:start', manAttrs)
-    await Promise.all([
-      ack(b.client, 'matchmaking:start', womanAttrs),
-      waitFor(a.client, 'matchmaking:matched'),
-    ])
-
-    const [blockAck, partnerDisconnected] = await Promise.all([
-      ack(a.client, 'moderation:block', {}),
-      waitFor(b.client, 'matchmaking:partner-disconnected'),
-    ])
-
-    expect(blockAck).toEqual({ ok: true, status: 'blocked' })
-    expect(partnerDisconnected).toBeUndefined()
-  })
 })

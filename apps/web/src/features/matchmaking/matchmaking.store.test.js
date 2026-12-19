@@ -5,7 +5,6 @@ const handlers = {}
 vi.mock('./services/matchmaking.socket.js', () => ({
   startMatchmaking: vi.fn(),
   cancelMatchmaking: vi.fn(),
-  blockCurrentPartner: vi.fn(),
   onMatchmakingMatched: (handler) => {
     handlers.matched = handler
     return () => delete handlers.matched
@@ -24,11 +23,7 @@ vi.mock('./services/matchmaking.socket.js', () => ({
   },
 }))
 
-const {
-  startMatchmaking,
-  cancelMatchmaking,
-  blockCurrentPartner,
-} = await import('./services/matchmaking.socket.js')
+const { startMatchmaking, cancelMatchmaking } = await import('./services/matchmaking.socket.js')
 const { useMatchmakingStore } = await import('./matchmaking.store.js')
 
 describe('matchmaking.store', () => {
@@ -123,16 +118,6 @@ describe('matchmaking.store', () => {
     expect(state.status).toBe('cancelled')
     expect(state.roomId).toBeNull()
     expect(state.partner).toBeNull()
-  })
-
-  it('blockPartner() calls the socket service and resets local state', async () => {
-    blockCurrentPartner.mockResolvedValue({ ok: true, status: 'blocked' })
-    useMatchmakingStore.setState({ status: 'matched', roomId: 'room-1', partner: { country: 'JP' } })
-
-    await useMatchmakingStore.getState().blockPartner()
-
-    expect(blockCurrentPartner).toHaveBeenCalled()
-    expect(useMatchmakingStore.getState().status).toBe('cancelled')
   })
 
   it('reset() returns to idle', () => {

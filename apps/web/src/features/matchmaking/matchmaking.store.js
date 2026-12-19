@@ -3,7 +3,6 @@ import { create } from 'zustand'
 import {
   startMatchmaking,
   cancelMatchmaking,
-  blockCurrentPartner,
   onMatchmakingMatched,
   onMatchmakingCancelled,
   onPartnerDisconnected,
@@ -36,15 +35,6 @@ export const useMatchmakingStore = create((set, get) => ({
       await cancelMatchmaking()
     } catch {
       // best-effort — fall through to local reset regardless
-    }
-    set({ status: 'cancelled', roomId: null, partner: null, errorMessage: null })
-  },
-
-  async blockPartner() {
-    try {
-      await blockCurrentPartner()
-    } catch {
-      // best-effort
     }
     set({ status: 'cancelled', roomId: null, partner: null, errorMessage: null })
   },

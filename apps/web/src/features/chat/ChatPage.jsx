@@ -10,14 +10,12 @@ import { useMatchmakingStore } from '../matchmaking/matchmaking.store.js'
 import { COUNTRIES } from '../preferences/preferences.store.js'
 import { countryCodeToFlag } from '../../lib/countryFlag.js'
 import { ReportModal } from '../safety/components/ReportModal.jsx'
-import { submitBlock } from '../safety/services/moderation.mock.js'
 
 export function ChatPage() {
   const navigate = useNavigate()
   const matchStatus = useMatchmakingStore((s) => s.status)
   const partner = useMatchmakingStore((s) => s.partner)
   const matchmakingCancel = useMatchmakingStore((s) => s.cancel)
-  const matchmakingBlock = useMatchmakingStore((s) => s.blockPartner)
 
   const chatStatus = useChatStore((s) => s.status)
   const messages = useChatStore((s) => s.messages)
@@ -31,10 +29,9 @@ export function ChatPage() {
 
   const [reportOpen, setReportOpen] = useState(false)
   const [reportBanner, setReportBanner] = useState(false)
-  const [blocked, setBlocked] = useState(false)
   const startedRef = useRef(false)
-  // Set right before Next/End/Block trigger their own cancel + navigate, so
-  // the effect below doesn't race them with its own "partner left" redirect.
+  // Set right before Next/End trigger their own cancel + navigate, so the
+  // effect below doesn't race them with its own "partner left" redirect.
   const selfEndedRef = useRef(false)
 
   // Drives the actual conversation screen purely off matchmaking status —
@@ -57,8 +54,8 @@ export function ChatPage() {
     return () => {
       chatReset()
     }
-    // Leaving the chat screen (Next, End, Block, or an unrelated navigation)
-    // always clears the previous conversation's messages.
+    // Leaving the chat screen (Next, End, or an unrelated navigation) always
+    // clears the previous conversation's messages.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -85,15 +82,6 @@ export function ChatPage() {
     navigate('/disconnected')
   }
 
-  async function handleBlock() {
-    selfEndedRef.current = true
-    setBlocked(true)
-    chatReset()
-    await matchmakingBlock()
-    await submitBlock()
-    navigate('/disconnected')
-  }
-
   function handleReportSubmitted() {
     setReportOpen(false)
     setReportBanner(true)
@@ -112,8 +100,7 @@ export function ChatPage() {
               onNext={handleNext}
               onDisconnect={handleDisconnect}
               onReport={() => setReportOpen(true)}
-              onBlock={handleBlock}
-              disabled={disabled || blocked}
+              disabled={disabled}
             />
           </div>
 

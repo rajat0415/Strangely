@@ -51,7 +51,7 @@ CORS controls which origins JavaScript can read cross-origin responses from — 
 ## Matchmaking input validation
 
 - Every field in a `matchmaking:start` payload (`gender`, `wants`, `locationScope`) is validated against the shared enums/allowlist (`matchmaking.validation.js`) before touching Redis — the payload is never trusted merely because it arrived over an authenticated socket. Invalid payloads reject with a generic `INVALID_PAYLOAD` ack, never a message describing which field or why. `country` is deliberately **not** read from this payload at all — see "IP-based country detection" above.
-- Matchmaking socket events never carry a session id in their payload; every handler reads `socket.data.session.sessionId` from the Phase 3 auth middleware. A client cannot start, cancel, or block on behalf of another session.
+- Matchmaking socket events never carry a session id in their payload; every handler reads `socket.data.session.sessionId` from the Phase 3 auth middleware. A client cannot start or cancel on behalf of another session.
 - `matchmaking:matched` only ever sends the partner's `country` — never a session id, secret, IP address, or precise location. See `docs/matchmaking.md`.
 
 ## Chat authorization and message handling (Phase 5)
@@ -65,7 +65,7 @@ CORS controls which origins JavaScript can read cross-origin responses from — 
 
 ### Message retention policy
 
-Chat messages are **ephemeral by design**: delivered over Socket.IO and held only in the frontend's in-memory Zustand store (`chat.store.js`) for the duration of the active conversation. They are never written to `localStorage`, `sessionStorage`, `IndexedDB`, cookies, or any backend datastore. Leaving the chat screen (Next, End, Block, disconnect, or an unrelated navigation) clears the in-memory message list; there is no way to recover a past conversation's messages after that, by design — this is a privacy property of the product, not a missing feature.
+Chat messages are **ephemeral by design**: delivered over Socket.IO and held only in the frontend's in-memory Zustand store (`chat.store.js`) for the duration of the active conversation. They are never written to `localStorage`, `sessionStorage`, `IndexedDB`, cookies, or any backend datastore. Leaving the chat screen (Next, End, disconnect, or an unrelated navigation) clears the in-memory message list; there is no way to recover a past conversation's messages after that, by design — this is a privacy property of the product, not a missing feature.
 
 ## Rate limiting
 

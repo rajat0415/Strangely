@@ -33,7 +33,6 @@ export const SOCKET_EVENTS = {
     CHAT_TYPING: 'chat:typing',
     CHAT_TYPING_STOP: 'chat:typing-stop',
     MODERATION_REPORT: 'moderation:report',
-    MODERATION_BLOCK: 'moderation:block',
   },
   SERVER: {
     SESSION_READY: 'session:ready',
@@ -51,7 +50,7 @@ export const SOCKET_EVENTS = {
   },
 }
 
-/** Room-ending (end chat / partner left / block) reuses
+/** Room-ending (end chat / partner left) reuses
  * MATCHMAKING_CANCELLED / MATCHMAKING_PARTNER_DISCONNECTED rather than a
  * parallel CHAT_ENDED/CHAT_PARTNER_DISCONNECTED pair — the room lifecycle
  * (Redis release + notify) is matchmaking's responsibility, and chat has

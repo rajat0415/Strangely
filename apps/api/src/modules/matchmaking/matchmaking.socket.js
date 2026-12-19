@@ -1,6 +1,6 @@
 import { SOCKET_EVENTS } from '@anonymous-chat/shared'
 
-import { blockCurrentPartner, cancel, handleSessionGone, start } from './matchmaking.service.js'
+import { cancel, handleSessionGone, start } from './matchmaking.service.js'
 import { MatchmakingValidationError } from './matchmaking.validation.js'
 
 function reply(ack, response) {
@@ -35,16 +35,6 @@ export function registerMatchmakingHandlers(io) {
         reply(ack, { ok: true, ...result })
       } catch (err) {
         console.error(`[matchmaking] cancel failed: ${err.message}`)
-        reply(ack, { ok: false, error: 'SERVER_ERROR' })
-      }
-    })
-
-    socket.on(SOCKET_EVENTS.CLIENT.MODERATION_BLOCK, async (_payload, ack) => {
-      try {
-        const result = await blockCurrentPartner(sessionId)
-        reply(ack, { ok: true, ...result })
-      } catch (err) {
-        console.error(`[matchmaking] block failed: ${err.message}`)
         reply(ack, { ok: false, error: 'SERVER_ERROR' })
       }
     })

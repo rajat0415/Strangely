@@ -28,15 +28,6 @@ export function cancelMatchmaking() {
   })
 }
 
-export function blockCurrentPartner() {
-  return new Promise((resolve, reject) => {
-    socket.emit(SOCKET_EVENTS.CLIENT.MODERATION_BLOCK, {}, (response) => {
-      if (response?.ok) resolve(response)
-      else reject(new Error(response?.error || 'UNKNOWN_ERROR'))
-    })
-  })
-}
-
 export function onMatchmakingMatched(handler) {
   socket.on(SOCKET_EVENTS.SERVER.MATCHMAKING_MATCHED, handler)
   return () => socket.off(SOCKET_EVENTS.SERVER.MATCHMAKING_MATCHED, handler)

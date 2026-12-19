@@ -49,7 +49,7 @@ Sent to the caller's own session room in response to `matchmaking:cancel`, wheth
 
 ### `matchmaking:partner-disconnected`
 
-Sent to a session's room when its current match ends for a reason outside its own control: the partner called `cancel`, the partner's socket disconnected (and it was their last tab), the partner's session was revoked, or the partner blocked them. No payload — the frontend treats this identically to an ordinary disconnect.
+Sent to a session's room when its current match ends for a reason outside its own control: the partner called `cancel`, the partner's socket disconnected (and it was their last tab), or the partner's session was revoked. No payload — the frontend treats this identically to an ordinary disconnect.
 
 ### `matchmaking:error`
 
@@ -89,21 +89,11 @@ socket.emit('matchmaking:cancel', {}, (ack) => {
 
 Dual-purpose: ends an in-progress search OR leaves an active matched room. Idempotent — safe to call with no active state.
 
-### `moderation:block`
-
-```js
-socket.emit('moderation:block', {}, (ack) => {
-  // ack: { ok: true, status: 'blocked' | 'no_active_room' } | { ok: false, error: 'SERVER_ERROR' }
-})
-```
-
-Ends the current room (same as `cancel`) and additionally records the pairing in the blocker's Redis block-set so the two sessions are excluded from matching each other again for as long as that session's block-set entry exists (see `docs/matchmaking.md`). Does nothing if the caller has no active matched room.
-
 ## Chat (Phase 5)
 
 Real-time, ephemeral text messaging between two matched sessions. Implemented in `apps/api/src/modules/chat/`. See `docs/matchmaking.md` for how room authorization works and `docs/security.md` for the full threat-model write-up.
 
-**Design note — no `chat:ended` / `chat:partner-disconnected` events.** Ending a chat (self-initiated "End chat"/"Next", the partner leaving, a disconnect, or a block) is *entirely* a room-lifecycle event, and Phase 4's `matchmaking:cancelled` / `matchmaking:partner-disconnected` already cover that lifecycle completely (same atomic `releaseSession` call, same notification). Adding parallel `chat:*` events would just be a second name for the same signal with no new information, so the frontend's chat screen listens to the existing matchmaking events to know when to stop accepting input — chat itself only adds message delivery and typing indicators on top.
+**Design note — no `chat:ended` / `chat:partner-disconnected` events.** Ending a chat (self-initiated "End chat"/"Next", the partner leaving, or a disconnect) is *entirely* a room-lifecycle event, and Phase 4's `matchmaking:cancelled` / `matchmaking:partner-disconnected` already cover that lifecycle completely (same atomic `releaseSession` call, same notification). Adding parallel `chat:*` events would just be a second name for the same signal with no new information, so the frontend's chat screen listens to the existing matchmaking events to know when to stop accepting input — chat itself only adds message delivery and typing indicators on top.
 
 ### Client → server
 

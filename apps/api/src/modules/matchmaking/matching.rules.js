@@ -32,8 +32,8 @@ export function isSelfMatch(a, b) {
   return a.sessionId === b.sessionId
 }
 
-/** Preference compatibility only — does not know about blocks or cooldowns,
- * which depend on relational state the engine reads from Redis. */
+/** Preference compatibility only — does not know about cooldowns, which
+ * depend on relational state the engine reads from Redis. */
 export function isPreferenceCompatible(a, b) {
   if (isSelfMatch(a, b)) return false
   return isGenderCompatible(a, b) && isLocationCompatible(a, b)
@@ -41,7 +41,7 @@ export function isPreferenceCompatible(a, b) {
 
 /** Deterministic, order-independent key for a pair of session ids — used
  * identically here and in the Lua reservation script (matchmaking.repository.js)
- * for block/cooldown lookups, so both sides must stay in sync if this changes. */
+ * for cooldown lookups, so both sides must stay in sync if this changes. */
 export function pairKey(idA, idB) {
   return idA < idB ? `${idA}:${idB}` : `${idB}:${idA}`
 }

@@ -188,11 +188,11 @@ describe('chat socket integration', () => {
     expect(response).toEqual({ ok: false, error: 'NO_ACTIVE_ROOM' })
   })
 
-  it('a blocked pair cannot immediately match again', async () => {
+  it('a recently-separated pair cannot immediately match again (cooldown)', async () => {
     const { a, b } = await matchTwo()
 
     await Promise.all([
-      ack(a.client, 'moderation:block', {}),
+      ack(a.client, 'matchmaking:cancel', {}),
       waitFor(b.client, 'matchmaking:partner-disconnected'),
     ])
 

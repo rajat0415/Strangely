@@ -23,10 +23,6 @@ export function sessionRoomKey(sessionId) {
   return `mm:session:${sessionId}:room` // STRING: roomId
 }
 
-export function blockSetKey(sessionId) {
-  return `mm:blocks:${sessionId}` // SET: sessionIds this session has blocked
-}
-
 export function cooldownKey(pairKey) {
   return `mm:cooldown:${pairKey}` // STRING "1", TTL-only existence check
 }
