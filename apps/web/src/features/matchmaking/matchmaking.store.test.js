@@ -5,6 +5,7 @@ const handlers = {}
 vi.mock('./services/matchmaking.socket.js', () => ({
   startMatchmaking: vi.fn(),
   cancelMatchmaking: vi.fn(),
+  getMatchmakingState: vi.fn(),
   onMatchmakingMatched: (handler) => {
     handlers.matched = handler
     return () => delete handlers.matched
@@ -23,7 +24,9 @@ vi.mock('./services/matchmaking.socket.js', () => ({
   },
 }))
 
-const { startMatchmaking, cancelMatchmaking } = await import('./services/matchmaking.socket.js')
+const { startMatchmaking, cancelMatchmaking, getMatchmakingState } = await import(
+  './services/matchmaking.socket.js'
+)
 const { useMatchmakingStore } = await import('./matchmaking.store.js')
 
 describe('matchmaking.store', () => {
@@ -127,5 +130,53 @@ describe('matchmaking.store', () => {
     const state = useMatchmakingStore.getState()
     expect(state.status).toBe('idle')
     expect(state.errorMessage).toBeNull()
+  })
+
+  describe('recover()', () => {
+    it('restores a searching state reported by the server', async () => {
+      getMatchmakingState.mockResolvedValue({ status: 'searching' })
+
+      await useMatchmakingStore.getState().recover()
+
+      const state = useMatchmakingStore.getState()
+      expect(state.status).toBe('searching')
+      expect(state.roomId).toBeNull()
+      expect(state.partner).toBeNull()
+    })
+
+    it('restores a matched state (room + partner) reported by the server', async () => {
+      getMatchmakingState.mockResolvedValue({
+        status: 'matched',
+        roomId: 'room-1',
+        partner: { country: 'JP' },
+      })
+
+      await useMatchmakingStore.getState().recover()
+
+      const state = useMatchmakingStore.getState()
+      expect(state.status).toBe('matched')
+      expect(state.roomId).toBe('room-1')
+      expect(state.partner).toEqual({ country: 'JP' })
+    })
+
+    it('sets idle when the server reports no active matchmaking state', async () => {
+      useMatchmakingStore.setState({ status: 'searching', roomId: null, partner: null })
+      getMatchmakingState.mockResolvedValue({ status: 'idle' })
+
+      await useMatchmakingStore.getState().recover()
+
+      expect(useMatchmakingStore.getState().status).toBe('idle')
+    })
+
+    it('falls back to idle rather than hanging if the recovery query fails', async () => {
+      getMatchmakingState.mockRejectedValue(new Error('SERVER_ERROR'))
+
+      await useMatchmakingStore.getState().recover()
+
+      const state = useMatchmakingStore.getState()
+      expect(state.status).toBe('idle')
+      expect(state.roomId).toBeNull()
+      expect(state.partner).toBeNull()
+    })
   })
 })

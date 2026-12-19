@@ -9,6 +9,7 @@ const chatHandlers = {}
 vi.mock('../features/matchmaking/services/matchmaking.socket.js', () => ({
   startMatchmaking: vi.fn(() => new Promise(() => {})),
   cancelMatchmaking: vi.fn().mockResolvedValue({ ok: true, status: 'cancelled' }),
+  getMatchmakingState: vi.fn(() => new Promise(() => {})),
   onMatchmakingMatched: (handler) => {
     mmHandlers.matched = handler
     return () => delete mmHandlers.matched
@@ -58,6 +59,7 @@ const { useMatchmakingStore } = await import('../features/matchmaking/matchmakin
 const { useChatStore } = await import('../features/chat/chat.store.js')
 const { usePreferencesStore } = await import('../features/preferences/preferences.store.js')
 const { sendChatMessage } = await import('../features/chat/services/chat.socket.js')
+const { startMatchmaking } = await import('../features/matchmaking/services/matchmaking.socket.js')
 
 function renderApp(initialEntry = '/') {
   render(
@@ -157,6 +159,37 @@ describe('landing -> searching -> chat navigation', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/stranger disconnected/i)).toBeInTheDocument()
+    })
+  })
+
+  describe('refresh recovery (SearchingPage mounting with already-restored state)', () => {
+    it('does not call start() again when recovery already found an active search', () => {
+      useMatchmakingStore.setState({ status: 'searching', roomId: null, partner: null, errorMessage: null })
+      renderApp('/searching')
+
+      expect(screen.getByText(/finding someone interesting/i)).toBeInTheDocument()
+      expect(startMatchmaking).not.toHaveBeenCalled()
+    })
+
+    it('navigates straight to chat, without calling start(), when recovery found an already-matched room', async () => {
+      useMatchmakingStore.setState({
+        status: 'matched',
+        roomId: 'room-1',
+        partner: { country: 'JP' },
+        errorMessage: null,
+      })
+      renderApp('/searching')
+
+      await waitFor(() => {
+        expect(screen.getByText('Stranger')).toBeInTheDocument()
+      })
+      expect(startMatchmaking).not.toHaveBeenCalled()
+    })
+
+    it('calls start() normally for a genuinely fresh search (no recovered state)', () => {
+      renderApp('/searching')
+
+      expect(startMatchmaking).toHaveBeenCalledTimes(1)
     })
   })
 })

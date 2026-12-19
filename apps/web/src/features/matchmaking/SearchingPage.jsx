@@ -36,8 +36,15 @@ export function SearchingPage() {
     if (startedRef.current) return
     startedRef.current = true
 
+    // A refresh recovers matchmaking state (see SessionGate.jsx) before this
+    // page ever mounts — if that recovery already found an active search or
+    // match, don't call start() again: it would be a harmless no-op for
+    // "searching" (the server already short-circuits a duplicate enqueue)
+    // but would needlessly re-broadcast a matched event for "matched".
+    if (status === 'searching' || status === 'matched') return
+
     start({ gender: selfGender, wants: gender, locationScope, country })
-  }, [selfGender, gender, locationScope, country, start])
+  }, [selfGender, gender, locationScope, country, start, status])
 
   useEffect(() => {
     if (status === 'matched') navigate('/chat')

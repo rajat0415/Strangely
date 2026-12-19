@@ -56,9 +56,10 @@ Two-phase design, split specifically so the gender/location rules stay in one pu
 
 See `docs/socket-events.md` for the full client/server event contracts. Summary of failure handling:
 
-- Invalid `matchmaking:start` payloads (bad gender/preference/location/country) are rejected via the ack with `{ ok: false, error: 'INVALID_PAYLOAD' }` and never reach Redis.
+- Invalid `matchmaking:start` payloads (bad gender/preference/location) are rejected via the ack with `{ ok: false, error: 'INVALID_PAYLOAD' }` and never reach Redis.
 - Unexpected server errors during `start` are reported both via the ack (`SERVER_ERROR`) and a `matchmaking:error` event, so the frontend can recover even if it only listens to one of the two.
 - A multi-tab session (same anonymous session, multiple browser tabs) is only treated as "gone" once every socket for `session:{id}` has disconnected — checked via `io.in(room).fetchSockets()` inside the `disconnect` handler, after Socket.IO has already removed the departing socket from the room.
+- `matchmaking:state` is a read-only query (`getCurrentState()` in `matchmaking.service.js`) that lets a reconnecting client (e.g. after a page refresh) recover its own `idle`/`searching`/`matched` state without creating, enqueueing, or mutating anything — just the same `getState()` read the chat module already reuses (see "Reuse by the chat module" below). See `docs/architecture.md`'s "Frontend bootstrap and refresh recovery" for how the frontend uses it.
 - Cross-instance delivery of these events (if running more than one API process) is handled by the Socket.IO Redis adapter (`apps/api/src/config/socketAdapter.js`) — this solves socket *delivery* across instances only. Matchmaking *correctness* under multiple instances is already guaranteed independently by the Lua scripts, since Redis itself (not any one instance's memory) is the single shared source of truth.
 
 ## Reuse by the chat module (Phase 5)

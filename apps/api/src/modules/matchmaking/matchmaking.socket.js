@@ -1,6 +1,6 @@
 import { SOCKET_EVENTS } from '@anonymous-chat/shared'
 
-import { cancel, handleSessionGone, start } from './matchmaking.service.js'
+import { cancel, getCurrentState, handleSessionGone, start } from './matchmaking.service.js'
 import { MatchmakingValidationError } from './matchmaking.validation.js'
 
 function reply(ack, response) {
@@ -35,6 +35,20 @@ export function registerMatchmakingHandlers(io) {
         reply(ack, { ok: true, ...result })
       } catch (err) {
         console.error(`[matchmaking] cancel failed: ${err.message}`)
+        reply(ack, { ok: false, error: 'SERVER_ERROR' })
+      }
+    })
+
+    // Read-only recovery query — e.g. right after a reconnect following a
+    // page refresh — so the client can restore the Searching/Chat screen
+    // instead of assuming it's idle. Never takes a payload; sessionId is
+    // always the authenticated socket's own, never client-supplied.
+    socket.on(SOCKET_EVENTS.CLIENT.MATCHMAKING_STATE, async (_payload, ack) => {
+      try {
+        const result = await getCurrentState(sessionId)
+        reply(ack, { ok: true, ...result })
+      } catch (err) {
+        console.error(`[matchmaking] state failed: ${err.message}`)
         reply(ack, { ok: false, error: 'SERVER_ERROR' })
       }
     })

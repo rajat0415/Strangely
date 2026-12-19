@@ -147,4 +147,62 @@ describe('matchmaking socket integration', () => {
     io.in(`session:${a.sessionId}`).disconnectSockets(true)
     await partnerDisconnected
   })
+
+  describe('matchmaking:state (refresh recovery)', () => {
+    it('reports idle for a session with no active matchmaking state', async () => {
+      const { client } = await connectAuthenticated()
+      const response = await ack(client, 'matchmaking:state', {})
+      expect(response).toEqual({ ok: true, status: 'idle' })
+    })
+
+    it('reports searching for a session currently queued', async () => {
+      const { client } = await connectAuthenticated()
+      await ack(client, 'matchmaking:start', manAttrs)
+
+      const response = await ack(client, 'matchmaking:state', {})
+      expect(response).toEqual({ ok: true, status: 'searching' })
+    })
+
+    it('reports matched with roomId and the partner\'s country for a session in an active room', async () => {
+      const a = await connectAuthenticated('US')
+      const b = await connectAuthenticated('JP')
+
+      await ack(a.client, 'matchmaking:start', manAttrs)
+      const [bAck] = await Promise.all([
+        ack(b.client, 'matchmaking:start', womanAttrs),
+        waitFor(a.client, 'matchmaking:matched'),
+      ])
+
+      const aState = await ack(a.client, 'matchmaking:state', {})
+      const bState = await ack(b.client, 'matchmaking:state', {})
+
+      expect(aState).toEqual({ ok: true, status: 'matched', roomId: bAck.roomId, partner: { country: 'JP' } })
+      expect(bState).toEqual({ ok: true, status: 'matched', roomId: bAck.roomId, partner: { country: 'US' } })
+    })
+
+    it('ignores a forged sessionId/roomId in the payload and only ever reports the authenticated caller\'s own state', async () => {
+      const a = await connectAuthenticated()
+      const b = await connectAuthenticated()
+      await ack(b.client, 'matchmaking:start', womanAttrs)
+
+      // a has no active state; attempt to query b's by forging identifiers.
+      const response = await ack(a.client, 'matchmaking:state', {
+        sessionId: b.sessionId,
+        roomId: 'fake-room',
+      })
+
+      expect(response).toEqual({ ok: true, status: 'idle' })
+    })
+
+    it('does not create a duplicate queue entry or room as a side effect of querying state', async () => {
+      const { client } = await connectAuthenticated()
+      await ack(client, 'matchmaking:start', manAttrs)
+
+      await ack(client, 'matchmaking:state', {})
+      await ack(client, 'matchmaking:state', {})
+
+      const response = await ack(client, 'matchmaking:state', {})
+      expect(response).toEqual({ ok: true, status: 'searching' })
+    })
+  })
 })

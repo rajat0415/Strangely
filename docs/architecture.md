@@ -25,6 +25,19 @@ npm workspaces: `apps/web` (React/Vite/Tailwind), `apps/api` (Express/Socket.IO)
 
 See `docs/security.md` for the cryptographic design and threat model, and `docs/api-reference.md` and `docs/socket-events.md` for the wire format.
 
+## Frontend bootstrap and refresh recovery
+
+`apps/web/src/app/SessionGate.jsx` gates the whole app behind two sequential steps before any route renders:
+
+1. `POST /api/session/init` (above) — until this resolves, a `FullScreenLoader` is shown instead of the router.
+2. Once the session is ready, the socket connects, and then a one-time `matchmaking:state` query (see `docs/socket-events.md`) is sent to find out what this session is actually doing server-side right now — `idle`, `searching`, or `matched` (with `roomId`/`partner`). The result is written into `matchmaking.store.js` (its `recover()` action) before the router mounts.
+
+This is what makes a page refresh survive correctly: since every route component (`SearchingPage.jsx`, `ChatPage.jsx`) already derives what to render purely from `matchmaking.store.js`'s state, and that state is now correctly populated *before* those components ever mount, their existing guards do the right thing with no route-specific refresh logic needed — `SearchingPage` only additionally checks "is a recovered search/match already active?" before deciding whether to call `matchmaking:start` itself (so a refresh never double-enqueues or re-triggers a duplicate `matchmaking:matched` broadcast).
+
+Preferences (`apps/web/src/features/preferences/preferences.store.js`) persist to `localStorage` independently via zustand's `persist` middleware (already a part of the `zustand` dependency — no new package), so the gender/location selections on Landing also survive a refresh. Only those four plain fields are ever written — never chat messages or anything session/credential-related.
+
+**Known limitation**: if the matched partner disconnects in the brief window while the page is actually reloading (between the old socket going away and the new one reconnecting), the live `matchmaking:partner-disconnected` push event can't be delivered, and the Redis-side `mm:state` for this session is already cleared by the time recovery queries it (same as any other "no longer matched" case) — so recovery reports `idle`, which routes the user to Landing rather than the dedicated "stranger disconnected" screen. This preserves the simpler, well-tested property that `idle` always means exactly "no active matchmaking state, go to Landing" (which is also what makes "expired session → Landing" work correctly) without adding new Redis-side state transitions to the already-atomic matchmaking Lua scripts.
+
 ## Why sessions live in Redis, not Mongo
 
 Redis is the only required datastore for Phase 3 — anonymous sessions are inherently short-lived and high-churn, which is what Redis TTLs are for. MongoDB is connected but not load-bearing yet; it exists for Phase 6 moderation reports, which are the one thing in this app meant to persist. Mongo is explicitly optional in development (`MONGO_OPTIONAL=true`) so the rest of the stack stays testable without an Atlas cluster, but this is always logged loudly, never silently assumed.

@@ -8,6 +8,14 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // jsdom 25+ leaves window.localStorage/sessionStorage undefined unless
+    // a storage quota is set — needed for preferences.store.js's persist
+    // middleware to work under test.
+    environmentOptions: {
+      jsdom: {
+        storageQuota: 10_000_000,
+      },
+    },
     globals: true,
     setupFiles: ['./src/test/setup.js'],
   },

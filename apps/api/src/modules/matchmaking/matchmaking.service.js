@@ -1,8 +1,9 @@
 import { SOCKET_EVENTS } from '@anonymous-chat/shared'
 
 import { getIO } from '../../sockets/ioRegistry.js'
+import { getSessionCountry } from '../session/session.service.js'
 import { attemptMatch } from './matchmaking.engine.js'
-import { releaseSession } from './matchmaking.repository.js'
+import { getState, releaseSession } from './matchmaking.repository.js'
 import { validateMatchmakingAttributes } from './matchmaking.validation.js'
 
 function sessionRoom(sessionId) {
@@ -61,4 +62,25 @@ export async function handleSessionGone(sessionId) {
     getIO().to(sessionRoom(partnerId)).emit(SOCKET_EVENTS.SERVER.MATCHMAKING_PARTNER_DISCONNECTED)
   }
   return partnerId
+}
+
+/**
+ * Read-only recovery query for a reconnecting client (e.g. after a page
+ * refresh) to find out what it was doing without creating, enqueuing, or
+ * mutating anything — a plain Redis read of this session's own `mm:state`.
+ * `sessionId` always comes from the authenticated socket, never a payload,
+ * so a client can't query (or infer) another session's state.
+ */
+export async function getCurrentState(sessionId) {
+  const state = await getState(sessionId)
+  if (!state) return { status: 'idle' }
+
+  if (state.status === 'searching') return { status: 'searching' }
+
+  if (state.status === 'matched') {
+    const country = await getSessionCountry(state.partnerSessionId)
+    return { status: 'matched', roomId: state.roomId, partner: { country } }
+  }
+
+  return { status: 'idle' }
 }

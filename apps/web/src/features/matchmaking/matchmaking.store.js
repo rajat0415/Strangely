@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import {
   startMatchmaking,
   cancelMatchmaking,
+  getMatchmakingState,
   onMatchmakingMatched,
   onMatchmakingCancelled,
   onPartnerDisconnected,
@@ -41,6 +42,28 @@ export const useMatchmakingStore = create((set, get) => ({
 
   reset() {
     set({ status: 'idle', roomId: null, partner: null, errorMessage: null })
+  },
+
+  /** Read-only recovery after a (re)connect — e.g. right after a page
+   * refresh. Asks the server what this session is actually doing (never
+   * trusts anything locally remembered) and syncs local state to match, so
+   * a refreshed client can restore Searching/Chat instead of always
+   * reverting to idle. Never enqueues or mutates anything server-side. */
+  async recover() {
+    try {
+      const result = await getMatchmakingState()
+      if (result.status === 'searching') {
+        set({ status: 'searching', roomId: null, partner: null, errorMessage: null })
+      } else if (result.status === 'matched') {
+        set({ status: 'matched', roomId: result.roomId, partner: result.partner ?? null, errorMessage: null })
+      } else {
+        set({ status: 'idle', roomId: null, partner: null, errorMessage: null })
+      }
+    } catch {
+      // best-effort — if the query fails, fall back to idle rather than
+      // leaving the UI stuck on a loading state indefinitely.
+      set({ status: 'idle', roomId: null, partner: null, errorMessage: null })
+    }
   },
 }))
 

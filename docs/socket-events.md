@@ -68,16 +68,15 @@ socket.emit('matchmaking:start', {
   gender: 'man' | 'woman' | 'other',       // self-declared, required
   wants: 'everyone' | 'men' | 'women',     // who this session wants to match with
   locationScope: 'worldwide' | 'same_country',
-  country: 'US',                           // ISO code, must be in the shared COUNTRIES allowlist
 }, (ack) => {
   // ack: { ok: true, status: 'matched', roomId } | { ok: true, status: 'searching' }
   //     | { ok: false, error: 'INVALID_PAYLOAD' | 'SERVER_ERROR' }
 })
 ```
 
-Idempotent: calling it again while already searching or matched is a safe no-op from the server's perspective (it re-validates and re-attempts), but the frontend guards against firing it twice concurrently.
+Idempotent: calling it again while already searching or matched is a safe no-op from the server's perspective (it re-validates and re-attempts), but the frontend guards against firing it twice concurrently — see `matchmaking:state` below for the preferred way to check for an already-active state instead of relying on this idempotency.
 
-Every field is re-validated server-side against the shared enums/allowlist (`matchmaking.validation.js`) — the payload is never trusted just because it came from an authenticated socket.
+Every field is re-validated server-side against the shared enums/allowlist (`matchmaking.validation.js`) — the payload is never trusted just because it came from an authenticated socket. `country` is deliberately not one of these fields: it's resolved server-side from the session's IP at session-creation time (see `docs/security.md`'s "IP-based country detection") and attached from `socket.data.session.country`, never read from this payload.
 
 ### `matchmaking:cancel`
 
@@ -88,6 +87,19 @@ socket.emit('matchmaking:cancel', {}, (ack) => {
 ```
 
 Dual-purpose: ends an in-progress search OR leaves an active matched room. Idempotent — safe to call with no active state.
+
+### `matchmaking:state`
+
+```js
+socket.emit('matchmaking:state', {}, (ack) => {
+  // ack: { ok: true, status: 'idle' }
+  //     | { ok: true, status: 'searching' }
+  //     | { ok: true, status: 'matched', roomId, partner: { country } }
+  //     | { ok: false, error: 'SERVER_ERROR' }
+})
+```
+
+Read-only recovery query — added so a client reconnecting after a page refresh can restore the Searching/Chat screen instead of assuming it's idle (see `docs/architecture.md`'s refresh-recovery note). Never creates, enqueues, or mutates anything; it's a plain read of the caller's own `mm:state:{sessionId}` key. Takes no meaningful payload — any fields sent (e.g. a forged `sessionId`/`roomId`) are ignored, since the session is always derived from the authenticated socket, exactly like every other matchmaking event.
 
 ## Chat (Phase 5)
 

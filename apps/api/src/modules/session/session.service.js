@@ -85,5 +85,13 @@ export async function endSession(sessionId) {
   await deleteSession(sessionId)
 }
 
+/** Looks up another session's (e.g. a matched partner's) already-resolved
+ * country without re-validating its token — used only for display
+ * (matchmaking match/recovery results), never to authenticate anything. */
+export async function getSessionCountry(sessionId) {
+  const record = await getSessionRecord(sessionId)
+  return record?.country ?? null
+}
+
 // Re-exported for call sites that only need to bump TTL without touching expiresAt.
 export { touchSession }
