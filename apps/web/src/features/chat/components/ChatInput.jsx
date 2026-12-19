@@ -69,7 +69,7 @@ export function ChatInput({ onSend, onTyping, onTypingStop, disabled }) {
         onChange={handleChange}
         onKeyDown={handleKeyDown}
         disabled={disabled}
-        placeholder={disabled ? 'Stranger disconnected' : 'Write a message... (Shift+Enter for a new line)'}
+        placeholder={disabled ? 'Stranger disconnected' : 'Write a message...'}
         className="flex-1 resize-none max-h-32 px-3.5 py-2.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:outline-none focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change disabled:opacity-60"
       />
       <button

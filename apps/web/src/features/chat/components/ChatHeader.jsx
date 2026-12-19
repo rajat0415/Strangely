@@ -1,6 +1,6 @@
 import { User } from 'lucide-react'
 
-export function ChatHeader({ stranger, status }) {
+export function ChatHeader({ stranger, status, actions }) {
   const isConnected = status === 'connected'
 
   return (
@@ -37,6 +37,8 @@ export function ChatHeader({ stranger, status }) {
           </span>
         </div>
       </div>
+
+      {actions}
     </div>
   )
 }

@@ -112,16 +112,18 @@ export function ChatPage() {
 
       <main className="flex-1 flex flex-col sm:py-6 sm:px-6">
         <div className="flex-1 w-full max-w-3xl mx-auto bg-light-surface-container-lowest sm:border sm:border-light-surface-container-highest sm:rounded-lg flex flex-col justify-between">
-          <ChatHeader stranger={stranger} status={headerStatus} />
-
-          <div className="px-4 sm:px-6 border-b border-light-surface-container-high flex items-center justify-end py-2">
-            <ChatActions
-              onNext={handleNext}
-              onDisconnect={handleDisconnect}
-              onReport={handleReportToggle}
-              disabled={disabled}
-            />
-          </div>
+          <ChatHeader
+            stranger={stranger}
+            status={headerStatus}
+            actions={
+              <ChatActions
+                onNext={handleNext}
+                onDisconnect={handleDisconnect}
+                onReport={handleReportToggle}
+                disabled={disabled}
+              />
+            }
+          />
 
           {reportStep === 'confirm' ? (
             <div className="px-4 sm:px-6 py-3 bg-light-error-container border-b border-light-surface-container-high flex flex-wrap items-center justify-between gap-3">
