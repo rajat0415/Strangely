@@ -13,10 +13,14 @@ export const config = {
   nodeEnv,
   isProduction,
 
-  frontendOrigin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
-  corsOrigins: (process.env.CORS_ORIGINS || process.env.FRONTEND_ORIGIN || 'http://localhost:5173').split(
-    ','
-  ),
+  frontendOrigin: (process.env.FRONTEND_ORIGIN || 'http://localhost:5173').trim(),
+  // Trimmed and filtered so a stray trailing space/newline in one env var
+  // (easy to introduce via a dashboard's textarea-style input) can't silently
+  // make an otherwise-correct origin fail to match the Origin header exactly.
+  corsOrigins: (process.env.CORS_ORIGINS || process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
 
   redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
 
