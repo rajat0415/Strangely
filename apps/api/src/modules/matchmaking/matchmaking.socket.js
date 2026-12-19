@@ -12,11 +12,11 @@ function reply(ack, response) {
  * the event payload itself. */
 export function registerMatchmakingHandlers(io) {
   io.on('connection', (socket) => {
-    const { sessionId } = socket.data.session
+    const { sessionId, country } = socket.data.session
 
     socket.on(SOCKET_EVENTS.CLIENT.MATCHMAKING_START, async (payload, ack) => {
       try {
-        const result = await start(sessionId, payload)
+        const result = await start(sessionId, payload, country)
         reply(ack, { ok: true, ...result })
       } catch (err) {
         if (err instanceof MatchmakingValidationError) {

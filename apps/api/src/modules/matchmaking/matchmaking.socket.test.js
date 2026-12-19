@@ -37,8 +37,8 @@ afterEach(() => {
   openClients.length = 0
 })
 
-async function connectAuthenticated() {
-  const session = await createSession()
+async function connectAuthenticated(country = null) {
+  const session = await createSession(country)
   const client = ioClient(`http://localhost:${port}`, {
     reconnection: false,
     extraHeaders: { Cookie: `${config.sessionCookieName}=${session.token}` },
@@ -83,8 +83,8 @@ describe('matchmaking socket integration', () => {
   })
 
   it('notifies both participants when a real match is found', async () => {
-    const a = await connectAuthenticated()
-    const b = await connectAuthenticated()
+    const a = await connectAuthenticated('US')
+    const b = await connectAuthenticated('JP')
 
     await ack(a.client, 'matchmaking:start', manAttrs)
 

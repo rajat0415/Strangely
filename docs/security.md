@@ -24,6 +24,16 @@ CORS_ORIGINS=https://your-app.vercel.app
 
 `validateConfig()` enforces this distinction: it requires `SESSION_COOKIE_DOMAIN` only when `SESSION_COOKIE_SAME_SITE=lax`, and allows it blank when `SESSION_COOKIE_SAME_SITE=none` (which still requires `SESSION_COOKIE_SECURE=true`, already enforced separately). `SameSite=None` is a genuine, intentional cross-site cookie — the CSRF mitigation (`X-Requested-With` header check, see below) carries more weight in this topology than in the shared-parent-domain one, since `SameSite=Lax`'s own partial CSRF protection no longer applies at all.
 
+## IP-based country detection
+
+- **`country` is always server-resolved, never client-declared.** It is determined exactly once per session, at `POST /api/session/init`, from the visitor's real IP, and stored on the session record in Redis for that session's whole lifetime. Nothing a client sends afterwards (matchmaking payload or otherwise) can set or override it — `matchmaking.validation.js` doesn't even read a `country` field from the socket payload anymore.
+- **Trusted-proxy IP extraction**: Render places exactly one reverse-proxy hop in front of the app, so `app.js` sets `app.set('trust proxy', 1)`. This makes Express's `req.ip` resolve to the single `X-Forwarded-For` entry Render's own edge appends — the real visitor IP — while ignoring/ not over-trusting any additional entries a client may have prepended further back in the header. We never parse `X-Forwarded-For` ourselves; we rely on Express/`proxy-addr`'s standard, well-tested handling of the `trust proxy` setting instead of hand-rolling header parsing.
+- **Private/loopback IPs are never geolocated.** `infrastructure/geo/clientIp.js`'s `getClientIp()` rejects loopback, RFC 1918, link-local, and unique-local addresses (and unwraps IPv4-mapped IPv6) before anything is handed to the geolocation lookup — this also means local development (where there's no real reverse proxy and no forwarded header) always resolves to `null`, never a fake "detected" country.
+- **No hardcoded fallback.** `infrastructure/geo/geolocate.js`'s `resolveCountryFromIp()` uses `geoip-lite`'s bundled offline database (no outbound network call, no third-party API, no API key — the IP never leaves the process) and returns `null` whenever the IP is missing, private, or not found in the database. It never falls back to `'US'` or any other default.
+- **The curated `COUNTRIES`/`COUNTRY_CODES` list in `@anonymous-chat/shared` is a small UI subset for the frontend's "same country" dropdown only** (8 countries) — it must not be used to validate or filter real geolocation results, or most of the real world (including India) would incorrectly resolve to `null`. `resolveCountryFromIp()` instead validates against the real ISO 3166-1 alpha-2 format.
+- **The visitor's IP itself is never stored, logged, or exposed** — only the resolved two-letter country code is kept, and even that never appears in any `/api/session/*` HTTP response body; it's only ever sent to the *other* participant in a match, as `partner.country`, exactly as before.
+- `matching.rules.js`'s `isLocationCompatible()` treats a `null` country (geolocation failed/unknown) as never compatible with "same country" matching — two sessions with unknown countries are not treated as "the same country."
+
 ## CORS vs CSRF
 
 CORS controls which origins JavaScript can read cross-origin responses from — it does **not** stop a cross-site `<form>` POST or `fetch()` with `mode: 'no-cors'` from firing with the browser's cookies attached. As defense-in-depth beyond `SameSite=Lax`:
@@ -40,7 +50,7 @@ CORS controls which origins JavaScript can read cross-origin responses from — 
 
 ## Matchmaking input validation
 
-- Every field in a `matchmaking:start` payload (`gender`, `wants`, `locationScope`, `country`) is validated against the shared enums/allowlist (`matchmaking.validation.js`) before touching Redis — the payload is never trusted merely because it arrived over an authenticated socket. Invalid payloads reject with a generic `INVALID_PAYLOAD` ack, never a message describing which field or why.
+- Every field in a `matchmaking:start` payload (`gender`, `wants`, `locationScope`) is validated against the shared enums/allowlist (`matchmaking.validation.js`) before touching Redis — the payload is never trusted merely because it arrived over an authenticated socket. Invalid payloads reject with a generic `INVALID_PAYLOAD` ack, never a message describing which field or why. `country` is deliberately **not** read from this payload at all — see "IP-based country detection" above.
 - Matchmaking socket events never carry a session id in their payload; every handler reads `socket.data.session.sessionId` from the Phase 3 auth middleware. A client cannot start, cancel, or block on behalf of another session.
 - `matchmaking:matched` only ever sends the partner's `country` — never a session id, secret, IP address, or precise location. See `docs/matchmaking.md`.
 

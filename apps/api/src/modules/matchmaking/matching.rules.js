@@ -22,6 +22,9 @@ export function isGenderCompatible(a, b) {
 
 export function isLocationCompatible(a, b) {
   if (a.locationScope === 'worldwide' && b.locationScope === 'worldwide') return true
+  // country is now server-resolved and can be null (geolocation failed/
+  // unknown) — two unknowns are never "the same country."
+  if (!a.country || !b.country) return false
   return a.country === b.country
 }
 

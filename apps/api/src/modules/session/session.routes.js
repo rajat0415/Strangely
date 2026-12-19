@@ -6,6 +6,8 @@ import { requireCustomHeader } from '../../middleware/csrfGuard.js'
 import { requireSession } from '../../middleware/attachSession.js'
 import { getIO } from '../../sockets/ioRegistry.js'
 import { disconnectSessionSockets } from '../../sockets/auth.js'
+import { getClientIp } from '../../infrastructure/geo/clientIp.js'
+import { resolveCountryFromIp } from '../../infrastructure/geo/geolocate.js'
 import { clearSessionCookie, setSessionCookie } from './session.cookie.js'
 import { createSession, endSession, renewSession } from './session.service.js'
 
@@ -32,7 +34,11 @@ sessionRouter.post('/init', initRateLimiter, requireCustomHeader, async (req, re
       return
     }
 
-    const session = await createSession()
+    // The visitor's IP is read here only to resolve a country, and is
+    // never stored, logged, or returned in any response — see
+    // getClientIp/resolveCountryFromIp.
+    const country = resolveCountryFromIp(getClientIp(req))
+    const session = await createSession(country)
     setSessionCookie(res, session.token)
     res.status(201).json({
       status: 'created',

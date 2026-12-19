@@ -23,16 +23,22 @@ export function decodeToken(token) {
   return { sessionId, secret }
 }
 
-export async function createSession() {
+/**
+ * `country` is resolved once, server-side, from the visitor's IP at the
+ * HTTP layer (see session.routes.js) and stored for the session's whole
+ * lifetime — never re-derived from, or overridable by, anything the client
+ * sends afterwards. Null means "couldn't be determined," never a guess.
+ */
+export async function createSession(country = null) {
   const sessionId = generateSessionId()
   const secret = generateSessionSecret()
   const createdAt = Date.now()
   const ttlSeconds = config.sessionTtlSeconds
   const expiresAt = createdAt + ttlSeconds * 1000
 
-  await putSession(sessionId, { secretHash: hashSecret(secret), createdAt, expiresAt }, ttlSeconds)
+  await putSession(sessionId, { secretHash: hashSecret(secret), createdAt, expiresAt, country }, ttlSeconds)
 
-  return { token: encodeToken(sessionId, secret), sessionId, createdAt, expiresAt }
+  return { token: encodeToken(sessionId, secret), sessionId, createdAt, expiresAt, country }
 }
 
 /**
@@ -54,7 +60,12 @@ export async function validateToken(token) {
     return null
   }
 
-  return { sessionId: decoded.sessionId, createdAt: record.createdAt, expiresAt: record.expiresAt }
+  return {
+    sessionId: decoded.sessionId,
+    createdAt: record.createdAt,
+    expiresAt: record.expiresAt,
+    country: record.country ?? null,
+  }
 }
 
 /** Sliding-window renewal: extends both the Redis TTL and the stored

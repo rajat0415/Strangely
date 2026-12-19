@@ -12,6 +12,12 @@ import { notFoundHandler, errorHandler } from './middleware/errorHandler.js'
 export function createApp() {
   const app = express()
 
+  // Render puts exactly one reverse proxy hop in front of this process, so
+  // trusting 1 hop makes Express read the real client IP from the single
+  // X-Forwarded-For entry Render itself appends, rather than trusting an
+  // arbitrary chain a client could forge. See docs/security.md.
+  app.set('trust proxy', 1)
+
   app.use(helmet())
   app.use(
     cors({

@@ -9,13 +9,16 @@ function sessionRoom(sessionId) {
   return `session:${sessionId}`
 }
 
-/** Starts (or idempotently resumes) a search. Resolves to the result for
- * the CALLING session only — the partner, if any, is notified separately
- * via the broadcast event below, which is the single source of truth both
+/** Starts (or idempotently resumes) a search. `country` is the caller's
+ * server-resolved country (from socket.data.session.country, set once at
+ * session creation from the visitor's IP) — never anything from rawPayload,
+ * which is never trusted for country. Resolves to the result for the
+ * CALLING session only — the partner, if any, is notified separately via
+ * the broadcast event below, which is the single source of truth both
  * sides' UIs react to. */
-export async function start(sessionId, rawPayload) {
+export async function start(sessionId, rawPayload, country) {
   const attrs = validateMatchmakingAttributes(rawPayload)
-  const result = await attemptMatch({ sessionId, ...attrs })
+  const result = await attemptMatch({ sessionId, ...attrs, country })
   const io = getIO()
 
   if (result.status === 'matched') {
@@ -25,7 +28,7 @@ export async function start(sessionId, rawPayload) {
     })
     io.to(sessionRoom(result.partnerSessionId)).emit(SOCKET_EVENTS.SERVER.MATCHMAKING_MATCHED, {
       roomId: result.roomId,
-      partner: { country: attrs.country },
+      partner: { country },
     })
     return { status: 'matched', roomId: result.roomId }
   }
