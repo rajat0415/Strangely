@@ -70,13 +70,13 @@ export function ChatInput({ onSend, onTyping, onTypingStop, disabled }) {
         onKeyDown={handleKeyDown}
         disabled={disabled}
         placeholder={disabled ? 'Stranger disconnected' : 'Write a message... (Shift+Enter for a new line)'}
-        className="flex-1 resize-none max-h-32 px-3.5 py-2.5 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:outline-none focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change disabled:opacity-60"
+        className="flex-1 resize-none max-h-32 px-3.5 py-2.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:outline-none focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change disabled:opacity-60"
       />
       <button
         type="submit"
         aria-label="Send message"
         disabled={disabled || !value.trim()}
-        className="inline-flex items-center justify-center w-10 h-10 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <ArrowUp size={18} aria-hidden="true" />
       </button>

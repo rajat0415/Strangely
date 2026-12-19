@@ -1,10 +1,6 @@
 import { Link } from 'react-router-dom'
 
-/** `navLinks`: optional `{ label, href }[]` — anchor links shown only on
- * sm+ viewports (e.g. the Landing page's "How it works"/"Safety" sections),
- * rendered alongside `right` inside one `<nav>`, matching the design
- * reference's header layout. Omitted by pages with nothing to link to. */
-export function Header({ right = null, navLinks = [] }) {
+export function Header({ right = null }) {
   return (
     <header className="w-full border-b border-light-surface-container-highest bg-light-surface">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -25,18 +21,7 @@ export function Header({ right = null, navLinks = [] }) {
           </svg>
           <span className="font-title text-title-lg text-light-on-surface">Strangely</span>
         </Link>
-        <nav aria-label="Primary" className="flex items-center gap-2 sm:gap-4">
-          {navLinks.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="hidden sm:inline-flex items-center px-3 py-1.5 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change"
-            >
-              <span className="font-label text-label-lg">{link.label}</span>
-            </a>
-          ))}
-          {right}
-        </nav>
+        {right}
       </div>
     </header>
   )

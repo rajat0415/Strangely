@@ -44,7 +44,7 @@ export function LocationPreference() {
             id="country-select"
             value={country}
             onChange={(e) => setCountry(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change"
+            className="w-full px-3.5 py-2.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change"
           >
             {COUNTRIES.map((c) => (
               <option key={c.code} value={c.code}>

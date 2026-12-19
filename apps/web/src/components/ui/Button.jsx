@@ -10,7 +10,7 @@ const VARIANTS = {
 
 const SIZES = {
   md: 'px-5 py-2.5 text-label-lg',
-  sm: 'px-3.5 py-2 text-label-md',
+  sm: 'px-3.5 py-2 text-label-lg',
 }
 
 export function Button({
@@ -27,7 +27,7 @@ export function Button({
       type={type}
       disabled={disabled}
       className={[
-        'inline-flex items-center justify-center gap-2 rounded font-label transition-colors',
+        'inline-flex items-center justify-center gap-2 rounded-lg font-label transition-colors',
         'duration-state-change ease-out cursor-pointer',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
         'disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
