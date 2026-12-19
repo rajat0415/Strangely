@@ -59,12 +59,16 @@ Notes:
 
 ## Vercel (frontend)
 
-- Root directory: repository root.
-- Build command: `npm run build --workspace=@anonymous-chat/web`
-- Output directory: `apps/web/dist`
-- Install command: `npm ci`
-- `vercel.json` (repo root) already configures the SPA fallback rewrite.
+This is an npm workspaces monorepo with two independent deployables (`apps/web` to Vercel, `apps/api` to Render) — set the Vercel project's **Root Directory to `apps/web`**, not the repo root, when importing. With that set, Vercel auto-detects the Vite framework and its build/install/output defaults correctly on its own:
+
+- Root directory: `apps/web`
+- Build command: auto-detected (`vite build` via the `build` script in `apps/web/package.json`) — leave unoverridden.
+- Output directory: auto-detected (`dist`, relative to `apps/web`) — leave unoverridden.
+- Install command: auto-detected (`npm ci`) — leave unoverridden.
+- `apps/web/vercel.json` (not a repo-root `vercel.json`) configures the SPA fallback rewrite, since Vercel reads `vercel.json` relative to the project's Root Directory.
 - Set `VITE_API_URL=https://api.yourdomain.com` in Vercel's environment variables.
+
+Don't create a second Vercel project for `apps/api` — the Express backend needs a persistent Socket.IO connection and belongs on Render (see above), not on Vercel.
 
 ## Local development
 
