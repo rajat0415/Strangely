@@ -11,7 +11,8 @@ export function ChatActions({ onNext, onDisconnect, onReport, disabled }) {
         Next
       </Button>
       <Button size="sm" variant="secondary" onClick={onDisconnect}>
-        End chat
+        <span className="sm:hidden">End</span>
+        <span className="hidden sm:inline">End chat</span>
       </Button>
       <IconButton label="Report stranger" icon={Flag} onClick={onReport} />
     </div>

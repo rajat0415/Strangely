@@ -10,7 +10,7 @@ const VARIANTS = {
 
 const SIZES = {
   md: 'px-5 py-2.5 text-label-lg',
-  sm: 'px-3.5 py-2 text-label-lg',
+  sm: 'px-3 sm:px-3.5 py-2 text-label-lg',
 }
 
 export function Button({
