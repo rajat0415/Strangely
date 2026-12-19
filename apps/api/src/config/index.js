@@ -56,6 +56,14 @@ export const config = {
   // How long a (sessionId, clientMessageId) pair is remembered to make
   // retried chat:send calls safe to resend without double-delivery.
   chatMessageDedupTtlSeconds: Number(process.env.CHAT_MESSAGE_DEDUP_TTL_SECONDS) || 120,
+
+  // Temporary server-side history for an active room — long enough to
+  // survive a refresh, never meant to outlive the room itself (explicit
+  // end/disconnect deletes it immediately; this is only a safety-net TTL).
+  chatHistoryTtlSeconds: Number(process.env.CHAT_HISTORY_TTL_SECONDS) || 60 * 60,
+  // Bounds Redis memory per room regardless of how long/chatty a conversation
+  // gets — oldest messages are trimmed first, newest are always kept.
+  chatHistoryMaxMessages: Number(process.env.CHAT_HISTORY_MAX_MESSAGES) || 500,
 }
 
 /**

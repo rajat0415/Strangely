@@ -18,6 +18,18 @@ export function sendChatMessage({ text, clientMessageId }) {
   })
 }
 
+/** Recovery fetch for the active room's prior messages (e.g. right after a
+ * refresh) — takes no payload; the server resolves room membership from the
+ * authenticated session, never a client-supplied room id. */
+export function getChatHistory() {
+  return new Promise((resolve, reject) => {
+    socket.emit(SOCKET_EVENTS.CLIENT.CHAT_HISTORY, {}, (response) => {
+      if (response?.ok) resolve(response.messages)
+      else reject(new Error(response?.error || 'UNKNOWN_ERROR'))
+    })
+  })
+}
+
 export function sendTyping() {
   socket.emit(SOCKET_EVENTS.CLIENT.CHAT_TYPING)
 }

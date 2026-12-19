@@ -188,6 +188,90 @@ describe('chat socket integration', () => {
     expect(response).toEqual({ ok: false, error: 'NO_ACTIVE_ROOM' })
   })
 
+  it('chat:history returns prior messages to each matched participant, in order', async () => {
+    const { a, b } = await matchTwo()
+
+    await Promise.all([
+      ack(a.client, 'chat:send', { text: 'hi', clientMessageId: 'm1' }),
+      waitFor(b.client, 'chat:message'),
+    ])
+    await Promise.all([
+      ack(b.client, 'chat:send', { text: 'hey', clientMessageId: 'm2' }),
+      waitFor(a.client, 'chat:message'),
+    ])
+
+    const aHistory = await ack(a.client, 'chat:history', {})
+    expect(aHistory.ok).toBe(true)
+    expect(aHistory.messages).toEqual([
+      { id: 'm1', text: 'hi', timestamp: expect.any(Number), kind: 'outgoing' },
+      { id: 'm2', text: 'hey', timestamp: expect.any(Number), kind: 'incoming' },
+    ])
+
+    const bHistory = await ack(b.client, 'chat:history', {})
+    expect(bHistory.messages).toEqual([
+      { id: 'm1', text: 'hi', timestamp: expect.any(Number), kind: 'incoming' },
+      { id: 'm2', text: 'hey', timestamp: expect.any(Number), kind: 'outgoing' },
+    ])
+  })
+
+  it('chat:history ignores a forged roomId and returns an empty list for a session with no active room', async () => {
+    const { client } = await connectAuthenticated()
+    const response = await ack(client, 'chat:history', { roomId: 'someone-elses-room' })
+    expect(response).toEqual({ ok: true, messages: [] })
+  })
+
+  it('an unrelated session can never retrieve another room’s history', async () => {
+    const { a } = await matchTwo()
+    await ack(a.client, 'chat:send', { text: 'secret', clientMessageId: 'm1' })
+
+    const eve = await connectAuthenticated()
+    const response = await ack(eve.client, 'chat:history', {})
+    expect(response).toEqual({ ok: true, messages: [] })
+  })
+
+  it('a retried send does not duplicate the stored history', async () => {
+    const { a, b } = await matchTwo()
+
+    await Promise.all([
+      ack(a.client, 'chat:send', { text: 'hi', clientMessageId: 'retry-1' }),
+      waitFor(b.client, 'chat:message'),
+    ])
+    await ack(a.client, 'chat:send', { text: 'hi', clientMessageId: 'retry-1' })
+
+    const history = await ack(a.client, 'chat:history', {})
+    expect(history.messages).toHaveLength(1)
+  })
+
+  it('ending the chat (matchmaking:cancel) deletes the room’s history', async () => {
+    const { a, b } = await matchTwo()
+    await Promise.all([
+      ack(a.client, 'chat:send', { text: 'hi', clientMessageId: 'm1' }),
+      waitFor(b.client, 'chat:message'),
+    ])
+
+    await Promise.all([
+      ack(a.client, 'matchmaking:cancel', {}),
+      waitFor(b.client, 'matchmaking:partner-disconnected'),
+    ])
+
+    const response = await ack(a.client, 'chat:history', {})
+    expect(response).toEqual({ ok: true, messages: [] })
+  })
+
+  it('refreshing (re-querying history) does not delete an active room’s history', async () => {
+    const { a, b } = await matchTwo()
+    await Promise.all([
+      ack(a.client, 'chat:send', { text: 'hi', clientMessageId: 'm1' }),
+      waitFor(b.client, 'chat:message'),
+    ])
+
+    await ack(a.client, 'chat:history', {})
+    await ack(a.client, 'chat:history', {})
+
+    const response = await ack(b.client, 'chat:history', {})
+    expect(response.messages).toHaveLength(1)
+  })
+
   it('a recently-separated pair cannot immediately match again (cooldown)', async () => {
     const { a, b } = await matchTwo()
 

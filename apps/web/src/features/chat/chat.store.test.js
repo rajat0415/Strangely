@@ -4,6 +4,7 @@ const handlers = {}
 
 vi.mock('./services/chat.socket.js', () => ({
   sendChatMessage: vi.fn(),
+  getChatHistory: vi.fn(),
   sendTyping: vi.fn(),
   sendTypingStop: vi.fn(),
   onChatMessage: (handler) => {
@@ -24,12 +25,13 @@ vi.mock('./services/chat.socket.js', () => ({
   },
 }))
 
-const { sendChatMessage, sendTyping, sendTypingStop } = await import('./services/chat.socket.js')
+const { sendChatMessage, getChatHistory, sendTyping, sendTypingStop } = await import('./services/chat.socket.js')
 const { useChatStore } = await import('./chat.store.js')
 
 describe('chat.store', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    getChatHistory.mockResolvedValue([])
     useChatStore.setState({ status: 'idle', messages: [], partnerTyping: false })
   })
 
@@ -37,17 +39,67 @@ describe('chat.store', () => {
     vi.restoreAllMocks()
   })
 
-  it('start() resets to a clean connected conversation', () => {
+  it('start() resets to a clean connected conversation when the room has no history', async () => {
     useChatStore.setState({ messages: [{ id: 'old', kind: 'incoming', text: 'leftover' }] })
-    useChatStore.getState().start()
+    await useChatStore.getState().start()
 
     const state = useChatStore.getState()
     expect(state.status).toBe('connected')
     expect(state.messages).toHaveLength(0)
   })
 
+  it('start() goes through a loading state while history is being fetched', () => {
+    let resolveHistory
+    getChatHistory.mockReturnValue(new Promise((resolve) => { resolveHistory = resolve }))
+
+    const promise = useChatStore.getState().start()
+
+    expect(useChatStore.getState().status).toBe('loading')
+
+    resolveHistory([])
+    return promise
+  })
+
+  it('start() restores recovered history in order', async () => {
+    const history = [
+      { id: 'm1', text: 'hi', timestamp: 1, kind: 'incoming' },
+      { id: 'm2', text: 'hey', timestamp: 2, kind: 'outgoing' },
+    ]
+    getChatHistory.mockResolvedValue(history)
+
+    await useChatStore.getState().start()
+
+    const state = useChatStore.getState()
+    expect(state.status).toBe('connected')
+    expect(state.messages).toEqual(history)
+  })
+
+  it('start() still reaches connected (with no messages) if history fetch fails', async () => {
+    getChatHistory.mockRejectedValue(new Error('SERVER_ERROR'))
+
+    await useChatStore.getState().start()
+
+    const state = useChatStore.getState()
+    expect(state.status).toBe('connected')
+    expect(state.messages).toEqual([])
+  })
+
+  it('reset() during an in-flight start() prevents the fetched history from overwriting it', async () => {
+    let resolveHistory
+    getChatHistory.mockReturnValue(new Promise((resolve) => { resolveHistory = resolve }))
+
+    const promise = useChatStore.getState().start()
+    useChatStore.getState().reset()
+    resolveHistory([{ id: 'late', text: 'late message', timestamp: 1, kind: 'incoming' }])
+    await promise
+
+    const state = useChatStore.getState()
+    expect(state.status).toBe('idle')
+    expect(state.messages).toEqual([])
+  })
+
   it('sendMessage appends an optimistic outgoing message, then confirms it on ack', async () => {
-    useChatStore.getState().start()
+    await useChatStore.getState().start()
     sendChatMessage.mockResolvedValue({ ok: true, timestamp: 12345, duplicate: false })
 
     const promise = useChatStore.getState().sendMessage('hello there')
@@ -65,7 +117,7 @@ describe('chat.store', () => {
   })
 
   it('marks a message failed if the server rejects it', async () => {
-    useChatStore.getState().start()
+    await useChatStore.getState().start()
     sendChatMessage.mockRejectedValue(new Error('NO_ACTIVE_ROOM'))
 
     await useChatStore.getState().sendMessage('hello')
@@ -75,24 +127,24 @@ describe('chat.store', () => {
     expect(state.messages[0].pending).toBe(false)
   })
 
-  it('ignores blank messages', () => {
-    useChatStore.getState().start()
+  it('ignores blank messages', async () => {
+    await useChatStore.getState().start()
     useChatStore.getState().sendMessage('   ')
 
     expect(useChatStore.getState().messages).toHaveLength(0)
     expect(sendChatMessage).not.toHaveBeenCalled()
   })
 
-  it('does not accept new messages once the conversation has ended', () => {
-    useChatStore.getState().start()
+  it('does not accept new messages once the conversation has ended', async () => {
+    await useChatStore.getState().start()
     useChatStore.getState().end()
     useChatStore.getState().sendMessage('are you there?')
 
     expect(sendChatMessage).not.toHaveBeenCalled()
   })
 
-  it('a chat:message push event appends an incoming message and clears the typing flag', () => {
-    useChatStore.getState().start()
+  it('a chat:message push event appends an incoming message and clears the typing flag', async () => {
+    await useChatStore.getState().start()
     useChatStore.setState({ partnerTyping: true })
 
     handlers.message({ id: 'srv-1', text: 'hi back', timestamp: 999 })
@@ -103,8 +155,8 @@ describe('chat.store', () => {
     expect(state.partnerTyping).toBe(false)
   })
 
-  it('does not duplicate an already-seen incoming message id', () => {
-    useChatStore.getState().start()
+  it('does not duplicate an already-seen incoming message id', async () => {
+    await useChatStore.getState().start()
     handlers.message({ id: 'srv-1', text: 'hi', timestamp: 1 })
     handlers.message({ id: 'srv-1', text: 'hi', timestamp: 1 })
 
@@ -119,11 +171,11 @@ describe('chat.store', () => {
     expect(useChatStore.getState().partnerTyping).toBe(false)
   })
 
-  it('notifyTyping/notifyTypingStop only emit while connected', () => {
+  it('notifyTyping/notifyTypingStop only emit while connected', async () => {
     useChatStore.getState().notifyTyping()
     expect(sendTyping).not.toHaveBeenCalled()
 
-    useChatStore.getState().start()
+    await useChatStore.getState().start()
     useChatStore.getState().notifyTyping()
     expect(sendTyping).toHaveBeenCalledTimes(1)
 
@@ -131,8 +183,8 @@ describe('chat.store', () => {
     expect(sendTypingStop).toHaveBeenCalledTimes(1)
   })
 
-  it('end() stops accepting messages and clears the typing flag', () => {
-    useChatStore.getState().start()
+  it('end() stops accepting messages and clears the typing flag', async () => {
+    await useChatStore.getState().start()
     useChatStore.setState({ partnerTyping: true })
     useChatStore.getState().end()
 
@@ -141,8 +193,8 @@ describe('chat.store', () => {
     expect(state.partnerTyping).toBe(false)
   })
 
-  it('reset() clears everything back to idle', () => {
-    useChatStore.getState().start()
+  it('reset() clears everything back to idle', async () => {
+    await useChatStore.getState().start()
     useChatStore.setState({ messages: [{ id: '1', kind: 'incoming', text: 'hi' }] })
     useChatStore.getState().reset()
 

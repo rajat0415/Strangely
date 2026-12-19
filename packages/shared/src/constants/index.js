@@ -31,6 +31,7 @@ export const SOCKET_EVENTS = {
     MATCHMAKING_CANCEL: 'matchmaking:cancel',
     MATCHMAKING_STATE: 'matchmaking:state',
     CHAT_SEND: 'chat:send',
+    CHAT_HISTORY: 'chat:history',
     CHAT_TYPING: 'chat:typing',
     CHAT_TYPING_STOP: 'chat:typing-stop',
     MODERATION_REPORT: 'moderation:report',

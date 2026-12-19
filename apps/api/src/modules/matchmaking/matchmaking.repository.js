@@ -140,6 +140,10 @@ if state.status == 'matched' and state.roomId and state.partnerSessionId then
   redis.call('DEL', 'mm:session:' .. self .. ':room')
   redis.call('DEL', 'mm:session:' .. partner .. ':room')
   redis.call('DEL', 'mm:state:' .. partner)
+  -- Room ends here for every caller (cancel, disconnect, session revocation)
+  -- so this is also the single place temporary chat history is torn down —
+  -- see chat.keys.js historyKey(), which this key must stay in sync with.
+  redis.call('DEL', 'chat:history:' .. state.roomId)
 
   local pk
   if self < partner then pk = self .. ':' .. partner else pk = partner .. ':' .. self end

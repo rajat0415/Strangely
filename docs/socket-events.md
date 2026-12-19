@@ -124,6 +124,17 @@ socket.emit('chat:send', {
 
 The server resolves sender, recipient, room, and timestamp entirely itself — `text` and `clientMessageId` are the only payload fields accepted; any other field (e.g. a forged `roomId` or `recipientId`) makes the whole payload `INVALID_PAYLOAD`. Retrying the same `clientMessageId` after a successful send returns `{ ok: true, duplicate: true }` without re-delivering the message to the partner, so a client that doesn't know whether its first attempt landed can safely retry.
 
+#### `chat:history`
+
+```js
+socket.emit('chat:history', {}, (ack) => {
+  // ack: { ok: true, messages: [{ id, text, timestamp, kind: 'incoming' | 'outgoing' }] }
+  //     | { ok: false, error: 'SERVER_ERROR' }
+})
+```
+
+Read-only recovery query, for the same reason as `matchmaking:state` (see above) — lets a client reconnecting after a page refresh restore the conversation instead of starting from an empty chat screen. Takes no meaningful payload; room membership is always derived from the caller's own matchmaking state (`getActiveRoomForSession`), never a client-supplied room id, so a session with no active room simply gets `messages: []` (this is also what a third, unrelated session gets if it tries). `kind` is computed per-requester from the stored `senderSessionId` so each side of the room sees its own messages as `outgoing` and the other's as `incoming`. Backed by a short-lived Redis list (`chat:history:{roomId}`, see `docs/matchmaking.md`) that is deleted the moment the room ends, so it never outlives the conversation.
+
 #### `chat:typing` / `chat:typing-stop`
 
 ```js

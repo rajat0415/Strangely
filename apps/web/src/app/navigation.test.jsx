@@ -30,6 +30,7 @@ vi.mock('../features/matchmaking/services/matchmaking.socket.js', () => ({
 
 vi.mock('../features/chat/services/chat.socket.js', () => ({
   sendChatMessage: vi.fn().mockResolvedValue({ ok: true, timestamp: 1700000000000, duplicate: false }),
+  getChatHistory: vi.fn().mockResolvedValue([]),
   sendTyping: vi.fn(),
   sendTypingStop: vi.fn(),
   onChatMessage: (handler) => {
@@ -123,7 +124,8 @@ describe('landing -> searching -> chat navigation', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderApp('/chat')
 
-    const input = screen.getByPlaceholderText(/write a message/i)
+    const input = screen.getByRole('textbox', { name: /write a message/i })
+    await waitFor(() => expect(input).not.toBeDisabled())
     await user.type(input, 'hello!')
     await user.click(screen.getByRole('button', { name: /send message/i }))
 

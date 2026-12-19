@@ -1,7 +1,13 @@
 import { SOCKET_EVENTS } from '@anonymous-chat/shared'
 
 import { getIO } from '../../sockets/ioRegistry.js'
-import { checkRateLimit, getActiveRoomForSession, markMessageSeen } from './chat.repository.js'
+import {
+  appendMessageToHistory,
+  checkRateLimit,
+  getActiveRoomForSession,
+  getMessageHistory,
+  markMessageSeen,
+} from './chat.repository.js'
 import { ChatError, validateChatMessage } from './chat.validation.js'
 
 function sessionRoom(sessionId) {
@@ -33,6 +39,16 @@ export async function sendMessage(sessionId, rawPayload) {
   const timestamp = Date.now()
 
   if (firstDelivery) {
+    // Stored before the partner is notified and before this function returns
+    // (and thus before the sender's own ack) — so a refresh racing a
+    // just-sent message can never observe it delivered/acked but missing
+    // from history.
+    await appendMessageToHistory(room.roomId, {
+      id: clientMessageId,
+      senderSessionId: sessionId,
+      text,
+      timestamp,
+    })
     getIO().to(sessionRoom(room.partnerSessionId)).emit(SOCKET_EVENTS.SERVER.CHAT_MESSAGE, {
       id: clientMessageId,
       text,
@@ -41,9 +57,29 @@ export async function sendMessage(sessionId, rawPayload) {
   }
   // A duplicate clientMessageId (client retry) is accepted again (so the
   // retry's own ack resolves normally) but is NOT re-delivered to the
-  // partner — it was already delivered the first time.
+  // partner, and NOT re-appended to history — it was already stored and
+  // delivered the first time.
 
   return { timestamp, duplicate: !firstDelivery }
+}
+
+/**
+ * Read-only history fetch for a reconnecting client. Authorization is
+ * derived the same way as sendMessage — from the authenticated session's
+ * own matchmaking state — so there is no room id for a client to supply or
+ * forge; a session with no active room simply gets an empty history.
+ */
+export async function getHistory(sessionId) {
+  const room = await getActiveRoomForSession(sessionId)
+  if (!room) return []
+
+  const entries = await getMessageHistory(room.roomId)
+  return entries.map((entry) => ({
+    id: entry.id,
+    text: entry.text,
+    timestamp: entry.timestamp,
+    kind: entry.senderSessionId === sessionId ? 'outgoing' : 'incoming',
+  }))
 }
 
 /** Typing indicators are a courtesy, not authorization-sensitive — but they

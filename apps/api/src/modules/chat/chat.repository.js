@@ -1,7 +1,7 @@
 import { redis } from '../../config/redis.js'
 import { config } from '../../config/index.js'
 import { getState } from '../matchmaking/matchmaking.repository.js'
-import { dedupKey, rateLimitKey } from './chat.keys.js'
+import { dedupKey, historyKey, rateLimitKey } from './chat.keys.js'
 
 /**
  * Atomic fixed-window counter: increments, and sets the window TTL only on
@@ -56,4 +56,42 @@ export async function markMessageSeen(sessionId, clientMessageId) {
     'NX'
   )
   return result === 'OK'
+}
+
+/**
+ * Appends one message to the room's temporary history, trims it to the
+ * configured cap (oldest first out), and (re)sets its TTL — all in one
+ * round trip. Called only for a message's first delivery (see
+ * chat.service.js), so a retried clientMessageId is never stored twice.
+ */
+export async function appendMessageToHistory(roomId, message) {
+  const key = historyKey(roomId)
+  await redis
+    .multi()
+    .rpush(key, JSON.stringify(message))
+    .ltrim(key, -config.chatHistoryMaxMessages, -1)
+    .expire(key, config.chatHistoryTtlSeconds)
+    .exec()
+}
+
+/**
+ * Reads the room's full history, oldest first. Each stored entry is
+ * validated before being handed back — a malformed/corrupted entry is
+ * dropped rather than passed through to the client.
+ */
+export async function getMessageHistory(roomId) {
+  const raw = await redis.lrange(historyKey(roomId), 0, -1)
+  return raw
+    .map((entry) => {
+      try {
+        const parsed = JSON.parse(entry)
+        const { id, senderSessionId, text, timestamp } = parsed
+        if (typeof id !== 'string' || typeof senderSessionId !== 'string') return null
+        if (typeof text !== 'string' || typeof timestamp !== 'number') return null
+        return { id, senderSessionId, text, timestamp }
+      } catch {
+        return null
+      }
+    })
+    .filter(Boolean)
 }

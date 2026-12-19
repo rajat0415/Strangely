@@ -88,12 +88,15 @@ export function ChatPage() {
   }
 
   const disabled = chatStatus !== 'connected'
+  // 'loading' (briefly fetching recovered history) still means the room and
+  // partner are there — only 'ended' should read as actually disconnected.
+  const headerStatus = chatStatus === 'ended' ? 'disconnected' : 'connected'
 
   return (
     <div className="min-h-screen flex flex-col">
       <main className="flex-1 flex flex-col sm:py-6 sm:px-6">
         <div className="flex-1 w-full max-w-3xl mx-auto bg-light-surface-container-lowest sm:border sm:border-light-surface-container-highest sm:rounded-lg flex flex-col justify-between">
-          <ChatHeader stranger={stranger} status={disabled ? 'disconnected' : 'connected'} />
+          <ChatHeader stranger={stranger} status={headerStatus} />
 
           <div className="px-4 sm:px-6 border-b border-light-surface-container-high flex items-center justify-end py-2">
             <ChatActions
@@ -112,7 +115,7 @@ export function ChatPage() {
             </div>
           ) : null}
 
-          <MessageList messages={messages} />
+          <MessageList messages={messages} loading={chatStatus === 'loading'} />
 
           {partnerTyping ? (
             <div className="px-4 sm:px-6 pb-1">

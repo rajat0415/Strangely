@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
 import {
+  getChatHistory,
   onChatError,
   onChatMessage,
   onPartnerTyping,
@@ -23,13 +24,31 @@ function generateClientMessageId() {
  * the previous conversation's messages so nothing leaks into the next one.
  */
 export const useChatStore = create((set, get) => ({
-  status: 'idle', // 'idle' | 'connected' | 'ended'
+  status: 'idle', // 'idle' | 'loading' | 'connected' | 'ended'
   messages: [],
   partnerTyping: false,
 
-  /** Called once matchmaking confirms a match — always starts from a clean slate. */
-  start() {
-    set({ status: 'connected', messages: [], partnerTyping: false })
+  /**
+   * Called once matchmaking confirms a match — whether a brand-new match
+   * (room has no history yet) or a recovered one after a refresh (room may
+   * already have messages). Always fetches history rather than branching on
+   * which case this is, so both paths share one code path: a fresh room's
+   * history is simply empty. Goes through 'loading' first so the UI never
+   * shows an empty conversation before restored messages arrive.
+   */
+  async start() {
+    set({ status: 'loading', messages: [], partnerTyping: false })
+    let messages = []
+    try {
+      messages = await getChatHistory()
+    } catch {
+      // History couldn't be fetched (e.g. the room already ended) — still
+      // let the conversation proceed with whatever arrives from here.
+    }
+    // If reset()/end() ran while this fetch was in flight (e.g. Next/End
+    // Chat clicked immediately), don't resurrect a stale conversation.
+    if (get().status !== 'loading') return
+    set({ status: 'connected', messages })
   },
 
   async sendMessage(text) {

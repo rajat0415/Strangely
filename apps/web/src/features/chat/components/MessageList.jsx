@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 import { MessageBubble } from './MessageBubble.jsx'
 
-export function MessageList({ messages }) {
+export function MessageList({ messages, loading }) {
   const bottomRef = useRef(null)
 
   useEffect(() => {
@@ -16,7 +16,11 @@ export function MessageList({ messages }) {
       aria-label="Conversation messages"
       className="flex-1 px-4 sm:px-6 py-6 flex flex-col gap-4 overflow-y-auto"
     >
-      {messages.length === 0 ? (
+      {loading ? (
+        <p className="font-body text-body-sm text-light-on-surface-variant text-center my-auto">
+          Reconnecting to your conversation…
+        </p>
+      ) : messages.length === 0 ? (
         <p className="font-body text-body-sm text-light-on-surface-variant text-center my-auto">
           No messages yet.
         </p>

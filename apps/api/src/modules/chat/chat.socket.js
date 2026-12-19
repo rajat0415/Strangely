@@ -1,6 +1,6 @@
 import { SOCKET_EVENTS } from '@anonymous-chat/shared'
 
-import { sendMessage, setTyping } from './chat.service.js'
+import { getHistory, sendMessage, setTyping } from './chat.service.js'
 import { ChatError } from './chat.validation.js'
 
 function reply(ack, response) {
@@ -30,6 +30,20 @@ export function registerChatHandlers(io) {
         }
         reply(ack, { ok: false, error: code })
         socket.emit(SOCKET_EVENTS.SERVER.CHAT_ERROR, { error: code })
+      }
+    })
+
+    // Read-only recovery query — e.g. right after a reconnect following a
+    // page refresh. Never takes a payload; room membership is always
+    // resolved from the authenticated socket's own session, never a
+    // client-supplied room id.
+    socket.on(SOCKET_EVENTS.CLIENT.CHAT_HISTORY, async (_payload, ack) => {
+      try {
+        const messages = await getHistory(sessionId)
+        reply(ack, { ok: true, messages })
+      } catch (err) {
+        console.error(`[chat] history failed: ${err.message}`)
+        reply(ack, { ok: false, error: 'SERVER_ERROR' })
       }
     })
 

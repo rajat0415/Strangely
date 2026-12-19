@@ -13,3 +13,15 @@ export function rateLimitKey(sessionId) {
 export function dedupKey(sessionId, clientMessageId) {
   return `chat:dedup:${sessionId}:${clientMessageId}` // STRING "1", TTL-only existence check
 }
+
+/**
+ * Temporary, room-scoped message history — survives a refresh so a
+ * reconnecting participant can recover the conversation, but never outlives
+ * the room: matchmaking's RELEASE_SESSION_SCRIPT (see
+ * matchmaking.repository.js) deletes this same key the moment the room
+ * ends (Next, End Chat, or partner disconnect), and it also carries its own
+ * TTL as a safety net for an abandoned/expired room.
+ */
+export function historyKey(roomId) {
+  return `chat:history:${roomId}` // LIST of JSON { id, senderSessionId, text, timestamp }, oldest first
+}
