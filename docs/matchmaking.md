@@ -66,6 +66,14 @@ See `docs/socket-events.md` for the full client/server event contracts. Summary 
 - A multi-tab session (same anonymous session, multiple browser tabs) is only treated as "gone" once every socket for `session:{id}` has disconnected — checked via `io.in(room).fetchSockets()` inside the `disconnect` handler, after Socket.IO has already removed the departing socket from the room.
 - Cross-instance delivery of these events (if running more than one API process) is handled by the Socket.IO Redis adapter (`apps/api/src/config/socketAdapter.js`) — this solves socket *delivery* across instances only. Matchmaking *correctness* under multiple instances is already guaranteed independently by the Lua scripts, since Redis itself (not any one instance's memory) is the single shared source of truth.
 
+## Reuse by the chat module (Phase 5)
+
+Chat (`apps/api/src/modules/chat/`) does not introduce its own room/membership keys. `getActiveRoomForSession(sessionId)` reads the exact same `mm:state:{sessionId}` record described above (via `matchmaking.repository.getState`) to answer "is this session currently in an active room, and with whom" — the same record that already transitions atomically on match/release. This means:
+
+- There is nothing room-id-shaped in any chat socket payload for a client to forge — `chat:send` and the typing events carry no room or recipient field at all. The server always derives the recipient from this lookup, keyed only by the authenticated session id.
+- Ending a room (via `matchmaking:cancel`, `moderation:block`, or disconnect cleanup) automatically ends the ability to send chat messages in the same instant, with no separate chat-side cleanup required.
+- Chat adds exactly two of its own Redis keys: a per-session sliding-window rate-limit counter (`chat:ratelimit:{sessionId}`) and a per-(session, clientMessageId) dedup marker (`chat:dedup:{sessionId}:{clientMessageId}`) used to make retried sends safe. See `docs/socket-events.md` for the message contract and `docs/security.md` for the full authorization write-up.
+
 ## Known limitations
 
 - **Not Redis Cluster compatible** — see the key architecture note above. Fine for a single Redis node or a non-clustered managed plan; would need key hash-tagging to run on Cluster.

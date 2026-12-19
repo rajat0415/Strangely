@@ -40,7 +40,7 @@ export function SearchingPage() {
   }, [selfGender, gender, locationScope, country, start])
 
   useEffect(() => {
-    if (status === 'matched') navigate('/matched')
+    if (status === 'matched') navigate('/chat')
   }, [status, navigate])
 
   useEffect(() => {

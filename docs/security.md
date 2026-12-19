@@ -28,6 +28,19 @@ CORS controls which origins JavaScript can read cross-origin responses from — 
 - Matchmaking socket events never carry a session id in their payload; every handler reads `socket.data.session.sessionId` from the Phase 3 auth middleware. A client cannot start, cancel, or block on behalf of another session.
 - `matchmaking:matched` only ever sends the partner's `country` — never a session id, secret, IP address, or precise location. See `docs/matchmaking.md`.
 
+## Chat authorization and message handling (Phase 5)
+
+- **Room ids are never authorization credentials.** `chat:send` and the typing events carry no room id, recipient id, or sender id in their payload at all — there is nothing for a client to forge. Every chat operation resolves sender identity from `socket.data.session`, then looks up that session's current room/partner from the same Redis state Phase 4's matchmaking engine already maintains (`mm:state:{sessionId}`). A session with no active matched room cannot send or receive, full stop — there is no "join this room" step for a client to perform.
+- **Message payload validation**: `text` must be a non-empty string after trimming (whitespace-only is rejected as `EMPTY_MESSAGE`, never silently accepted), capped at 2000 characters (rejected as `MESSAGE_TOO_LONG`, never truncated), and `clientMessageId` must be a short non-empty string. Any field beyond `text`/`clientMessageId` — e.g. an attempted `roomId` or `senderId` — makes the whole payload `INVALID_PAYLOAD`.
+- **Sender/recipient/timestamp are never trusted from the client.** All three are resolved server-side in `chat.service.js`: sender from the authenticated socket, recipient from the Redis room lookup, timestamp from `Date.now()` at the moment the server accepts the message.
+- **Per-session rate limiting**: a Redis-backed sliding-window counter (`chat:ratelimit:{sessionId}`, default 20 messages / 10 seconds, configurable) rejects further sends with `RATE_LIMITED` once exceeded, independent of any other session's limit.
+- **Duplicate-safe retries**: a `(sessionId, clientMessageId)` pair is remembered for a short TTL (default 120s) via `SET NX`; retrying the same id after a successful send is accepted again (so the retry's own ack resolves) but is not re-delivered to the partner, preventing duplicate messages from a client that resends after a dropped ack.
+- **Nothing is logged or persisted.** Message bodies never appear in server logs (only error *codes* are logged, e.g. `[chat] send failed: ...` logs the exception message, not message content) and are never written to MongoDB or any other durable store — see the retention policy below.
+
+### Message retention policy
+
+Chat messages are **ephemeral by design**: delivered over Socket.IO and held only in the frontend's in-memory Zustand store (`chat.store.js`) for the duration of the active conversation. They are never written to `localStorage`, `sessionStorage`, `IndexedDB`, cookies, or any backend datastore. Leaving the chat screen (Next, End, Block, disconnect, or an unrelated navigation) clears the in-memory message list; there is no way to recover a past conversation's messages after that, by design — this is a privacy property of the product, not a missing feature.
+
 ## Rate limiting
 
 `POST /api/session/init` is rate-limited per IP (`express-rate-limit`, default 20 requests / 5 minutes, configurable via `SESSION_INIT_RATE_LIMIT_MAX` / `_WINDOW_MS`) to blunt session-creation abuse / Redis exhaustion.
@@ -41,7 +54,9 @@ CORS controls which origins JavaScript can read cross-origin responses from — 
 ## Known limitations / not yet done
 
 - The Socket.IO Redis adapter is now attached (Phase 4), so session revocation and matchmaking events work correctly across multiple backend instances. The presence counter is still in-process only (see `docs/architecture.md`).
-- The matchmaking Redis key design is not Redis Cluster safe (see `docs/matchmaking.md`) — fine for a single-node Redis instance, not yet Cluster-ready.
+- The matchmaking Redis key design is not Redis Cluster safe (see `docs/matchmaking.md`) — fine for a single-node Redis instance, not yet Cluster-ready. Chat's two new keys (`chat:ratelimit:*`, `chat:dedup:*`) share this limitation.
+- Chat message ordering relies on each message's server-assigned timestamp and Socket.IO's own per-socket delivery order; there is no global per-room sequence number, so under significant clock drift across multiple API instances (see `docs/architecture.md`), interleaved messages from both participants could theoretically display slightly out of true send order. Not an issue on a single instance or in normal multi-instance operation (clocks are expected to be NTP-synced).
+- Typing indicators are rate-limited only by the frontend's own debounce (a `chat:typing`/`chat:typing-stop` pair per pause in typing, not per keystroke) — there is no server-side throttle on these specifically, since they carry no persisted state and a malicious client spamming them only affects its own partner's UI, not Redis or other sessions.
 - No abuse detection beyond the per-IP rate limit on `/session/init` (e.g. no device fingerprinting, no CAPTCHA).
 - `X-Requested-With` CSRF mitigation is a lightweight stopgap, not a full CSRF-token implementation — revisit before adding higher-stakes state-changing endpoints.
 - Mongoose/MongoDB is optional in development by design; make sure `MONGO_OPTIONAL` is unset (or false) and `MONGODB_URI` is a real Atlas URI before relying on it in any shared/staging environment.

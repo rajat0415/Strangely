@@ -1,6 +1,6 @@
 # Socket.IO Events
 
-Covers what's implemented through Phase 4: connection authentication, presence, and the real Redis-backed matchmaking engine. Chat messaging (`chat:*`) is Phase 5 and still only reserved names.
+Covers what's implemented through Phase 5: connection authentication, presence, the real Redis-backed matchmaking engine, and real-time ephemeral chat messaging.
 
 ## Connection (authentication)
 
@@ -99,12 +99,61 @@ socket.emit('moderation:block', {}, (ack) => {
 
 Ends the current room (same as `cancel`) and additionally records the pairing in the blocker's Redis block-set so the two sessions are excluded from matching each other again for as long as that session's block-set entry exists (see `docs/matchmaking.md`). Does nothing if the caller has no active matched room.
 
-## Planned (not yet implemented)
+## Chat (Phase 5)
 
-Reserved names for Phase 5 (real-time chat messaging):
+Real-time, ephemeral text messaging between two matched sessions. Implemented in `apps/api/src/modules/chat/`. See `docs/matchmaking.md` for how room authorization works and `docs/security.md` for the full threat-model write-up.
 
-**Client → server**: `chat:send`, `chat:next`, `chat:disconnect`, `moderation:report`.
+**Design note — no `chat:ended` / `chat:partner-disconnected` events.** Ending a chat (self-initiated "End chat"/"Next", the partner leaving, a disconnect, or a block) is *entirely* a room-lifecycle event, and Phase 4's `matchmaking:cancelled` / `matchmaking:partner-disconnected` already cover that lifecycle completely (same atomic `releaseSession` call, same notification). Adding parallel `chat:*` events would just be a second name for the same signal with no new information, so the frontend's chat screen listens to the existing matchmaking events to know when to stop accepting input — chat itself only adds message delivery and typing indicators on top.
 
-**Server → client**: `chat:message`, `chat:partner-disconnected`, `chat:ended`, `moderation:report-result`.
+### Client → server
+
+#### `chat:send`
+
+```js
+socket.emit('chat:send', {
+  text: 'hello there',       // 1–2000 chars after trimming; rejected (not truncated) if over
+  clientMessageId: 'uuid',   // client-generated, used for the ack and duplicate-retry safety
+}, (ack) => {
+  // ack: { ok: true, timestamp, duplicate: boolean }
+  //     | { ok: false, error: 'INVALID_PAYLOAD' | 'EMPTY_MESSAGE' | 'MESSAGE_TOO_LONG'
+  //                          | 'NO_ACTIVE_ROOM' | 'RATE_LIMITED' | 'SERVER_ERROR' }
+})
+```
+
+The server resolves sender, recipient, room, and timestamp entirely itself — `text` and `clientMessageId` are the only payload fields accepted; any other field (e.g. a forged `roomId` or `recipientId`) makes the whole payload `INVALID_PAYLOAD`. Retrying the same `clientMessageId` after a successful send returns `{ ok: true, duplicate: true }` without re-delivering the message to the partner, so a client that doesn't know whether its first attempt landed can safely retry.
+
+#### `chat:typing` / `chat:typing-stop`
+
+```js
+socket.emit('chat:typing')       // no payload, no ack
+socket.emit('chat:typing-stop')  // no payload, no ack
+```
+
+Fire-and-forget. Silently ignored if the caller has no active room (e.g. a stray event right as the room ends).
+
+### Server → client
+
+#### `chat:message`
+
+Delivered only to the **other** participant in the room — never echoed back to the sender (the sender already has its own ack).
+
+```js
+socket.on('chat:message', ({ id, text, timestamp }) => { /* id === the sender's clientMessageId */ })
+```
+
+#### `chat:partner-typing` / `chat:partner-typing-stop`
+
+```js
+socket.on('chat:partner-typing', () => { /* no payload */ })
+socket.on('chat:partner-typing-stop', () => { /* no payload */ })
+```
+
+#### `chat:error`
+
+Mirrors the `matchmaking:error` pattern: sent alongside a failed `chat:send` ack, for a client that isn't listening for the ack specifically (or wants a single place to show a toast).
+
+```js
+socket.on('chat:error', ({ error }) => { /* same codes as the chat:send ack */ })
+```
 
 Names are defined in `packages/shared/src/constants/index.js` (`SOCKET_EVENTS`) so both apps reference the same strings.

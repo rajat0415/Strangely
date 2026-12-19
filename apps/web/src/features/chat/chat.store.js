@@ -1,77 +1,100 @@
 import { create } from 'zustand'
 
-import { simulateIncomingReply } from './services/chat.mock.js'
+import {
+  onChatError,
+  onChatMessage,
+  onPartnerTyping,
+  onPartnerTypingStop,
+  sendChatMessage,
+  sendTyping,
+  sendTypingStop,
+} from './services/chat.socket.js'
 
-let cancelPendingReply = null
-
-function clearPendingReply() {
-  cancelPendingReply?.()
-  cancelPendingReply = null
+function generateClientMessageId() {
+  return typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
 
+/**
+ * Real, Socket.IO-backed conversation state (Phase 5). Messages live only
+ * in memory for the active conversation — nothing here is persisted to
+ * localStorage/sessionStorage/IndexedDB, and reset()/start() always wipe
+ * the previous conversation's messages so nothing leaks into the next one.
+ */
 export const useChatStore = create((set, get) => ({
-  status: 'idle', // 'idle' | 'connected' | 'partner-disconnected' | 'ended'
-  stranger: null,
+  status: 'idle', // 'idle' | 'connected' | 'ended'
   messages: [],
+  partnerTyping: false,
 
-  startConversation(stranger) {
-    clearPendingReply()
-    set({
-      status: 'connected',
-      stranger,
-      messages: [
-        {
-          id: `system-${Date.now()}`,
-          kind: 'system',
-          text: `Connected with a stranger from ${stranger.country}. Say hello.`,
-        },
-      ],
-    })
+  /** Called once matchmaking confirms a match — always starts from a clean slate. */
+  start() {
+    set({ status: 'connected', messages: [], partnerTyping: false })
   },
 
-  sendMessage(text) {
+  async sendMessage(text) {
     const trimmed = text.trim()
     if (!trimmed || get().status !== 'connected') return
 
-    const message = {
-      id: `me-${Date.now()}`,
+    const clientMessageId = generateClientMessageId()
+    const optimistic = {
+      id: clientMessageId,
       kind: 'outgoing',
       text: trimmed,
-      timestamp: new Date().toISOString(),
+      timestamp: Date.now(),
+      pending: true,
     }
-    set((state) => ({ messages: [...state.messages, message] }))
+    set((state) => ({ messages: [...state.messages, optimistic] }))
+    sendTypingStop()
 
-    clearPendingReply()
-    cancelPendingReply = simulateIncomingReply((replyText) => {
-      if (get().status !== 'connected') return
+    try {
+      const response = await sendChatMessage({ text: trimmed, clientMessageId })
       set((state) => ({
-        messages: [
-          ...state.messages,
-          {
-            id: `stranger-${Date.now()}`,
-            kind: 'incoming',
-            text: replyText,
-            timestamp: new Date().toISOString(),
-          },
-        ],
+        messages: state.messages.map((m) =>
+          m.id === clientMessageId ? { ...m, pending: false, timestamp: response.timestamp } : m
+        ),
       }))
-    })
+    } catch {
+      set((state) => ({
+        messages: state.messages.map((m) => (m.id === clientMessageId ? { ...m, pending: false, failed: true } : m)),
+      }))
+    }
   },
 
-  /** Ends the current mock conversation, e.g. before searching for the next. */
-  endConversation() {
-    clearPendingReply()
-    set({ status: 'ended', messages: [], stranger: null })
+  notifyTyping() {
+    if (get().status === 'connected') sendTyping()
   },
 
-  /** The partner "disconnecting" on their end, distinct from the user leaving. */
-  partnerDisconnected() {
-    clearPendingReply()
-    set({ status: 'partner-disconnected' })
+  notifyTypingStop() {
+    if (get().status === 'connected') sendTypingStop()
+  },
+
+  /** The room has ended (self-initiated or partner left) — stop accepting input. */
+  end() {
+    set({ status: 'ended', partnerTyping: false })
   },
 
   reset() {
-    clearPendingReply()
-    set({ status: 'idle', stranger: null, messages: [] })
+    set({ status: 'idle', messages: [], partnerTyping: false })
   },
 }))
+
+// Registered once at module load — these are server-pushed events for the
+// lifetime of the socket, not responses to a specific call.
+onChatMessage((message) => {
+  useChatStore.setState((state) => {
+    if (state.messages.some((m) => m.id === message.id)) return state // already have it
+    return {
+      messages: [...state.messages, { id: message.id, kind: 'incoming', text: message.text, timestamp: message.timestamp }],
+      partnerTyping: false,
+    }
+  })
+})
+
+onPartnerTyping(() => useChatStore.setState({ partnerTyping: true }))
+onPartnerTypingStop(() => useChatStore.setState({ partnerTyping: false }))
+onChatError(() => {
+  // Message-level errors are already surfaced via the chat:send ack/catch
+  // in sendMessage() above; this listener exists so an unsolicited
+  // chat:error (e.g. from a stray typing event) doesn't go unhandled.
+})

@@ -10,6 +10,7 @@ import { socketAuthMiddleware } from './sockets/auth.js'
 import { setIO } from './sockets/ioRegistry.js'
 import { registerPresenceHandlers } from './sockets/presence.js'
 import { registerMatchmakingHandlers } from './modules/matchmaking/matchmaking.socket.js'
+import { registerChatHandlers } from './modules/chat/chat.socket.js'
 
 validateConfig()
 
@@ -27,6 +28,7 @@ setIO(io)
 io.use(socketAuthMiddleware())
 registerPresenceHandlers(io)
 registerMatchmakingHandlers(io)
+registerChatHandlers(io)
 
 let closeAdapterClients = async () => {}
 

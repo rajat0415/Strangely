@@ -30,8 +30,8 @@ export const SOCKET_EVENTS = {
     MATCHMAKING_START: 'matchmaking:start',
     MATCHMAKING_CANCEL: 'matchmaking:cancel',
     CHAT_SEND: 'chat:send',
-    CHAT_NEXT: 'chat:next',
-    CHAT_DISCONNECT: 'chat:disconnect',
+    CHAT_TYPING: 'chat:typing',
+    CHAT_TYPING_STOP: 'chat:typing-stop',
     MODERATION_REPORT: 'moderation:report',
     MODERATION_BLOCK: 'moderation:block',
   },
@@ -43,11 +43,18 @@ export const SOCKET_EVENTS = {
     MATCHMAKING_PARTNER_DISCONNECTED: 'matchmaking:partner-disconnected',
     MATCHMAKING_ERROR: 'matchmaking:error',
     CHAT_MESSAGE: 'chat:message',
-    CHAT_PARTNER_DISCONNECTED: 'chat:partner-disconnected',
-    CHAT_ENDED: 'chat:ended',
+    CHAT_PARTNER_TYPING: 'chat:partner-typing',
+    CHAT_PARTNER_TYPING_STOP: 'chat:partner-typing-stop',
+    CHAT_ERROR: 'chat:error',
     MODERATION_REPORT_RESULT: 'moderation:report-result',
     ERROR: 'error',
   },
 }
 
-export const MESSAGE_MAX_LENGTH = 1000
+/** Room-ending (end chat / partner left / block) reuses
+ * MATCHMAKING_CANCELLED / MATCHMAKING_PARTNER_DISCONNECTED rather than a
+ * parallel CHAT_ENDED/CHAT_PARTNER_DISCONNECTED pair — the room lifecycle
+ * (Redis release + notify) is matchmaking's responsibility, and chat has
+ * nothing more specific to say when it ends. See docs/socket-events.md. */
+
+export const MESSAGE_MAX_LENGTH = 2000

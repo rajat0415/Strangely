@@ -3,27 +3,50 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
-const handlers = {}
+const mmHandlers = {}
+const chatHandlers = {}
 
 vi.mock('../features/matchmaking/services/matchmaking.socket.js', () => ({
   startMatchmaking: vi.fn(() => new Promise(() => {})),
   cancelMatchmaking: vi.fn().mockResolvedValue({ ok: true, status: 'cancelled' }),
   blockCurrentPartner: vi.fn().mockResolvedValue({ ok: true, status: 'blocked' }),
   onMatchmakingMatched: (handler) => {
-    handlers.matched = handler
-    return () => delete handlers.matched
+    mmHandlers.matched = handler
+    return () => delete mmHandlers.matched
   },
   onMatchmakingCancelled: (handler) => {
-    handlers.cancelled = handler
-    return () => delete handlers.cancelled
+    mmHandlers.cancelled = handler
+    return () => delete mmHandlers.cancelled
   },
   onPartnerDisconnected: (handler) => {
-    handlers.partnerDisconnected = handler
-    return () => delete handlers.partnerDisconnected
+    mmHandlers.partnerDisconnected = handler
+    return () => delete mmHandlers.partnerDisconnected
   },
   onMatchmakingError: (handler) => {
-    handlers.error = handler
-    return () => delete handlers.error
+    mmHandlers.error = handler
+    return () => delete mmHandlers.error
+  },
+}))
+
+vi.mock('../features/chat/services/chat.socket.js', () => ({
+  sendChatMessage: vi.fn().mockResolvedValue({ ok: true, timestamp: 1700000000000, duplicate: false }),
+  sendTyping: vi.fn(),
+  sendTypingStop: vi.fn(),
+  onChatMessage: (handler) => {
+    chatHandlers.message = handler
+    return () => delete chatHandlers.message
+  },
+  onPartnerTyping: (handler) => {
+    chatHandlers.partnerTyping = handler
+    return () => delete chatHandlers.partnerTyping
+  },
+  onPartnerTypingStop: (handler) => {
+    chatHandlers.partnerTypingStop = handler
+    return () => delete chatHandlers.partnerTypingStop
+  },
+  onChatError: (handler) => {
+    chatHandlers.error = handler
+    return () => delete chatHandlers.error
   },
 }))
 
@@ -35,6 +58,7 @@ const { DisconnectedPage } = await import('../features/chat/DisconnectedPage.jsx
 const { useMatchmakingStore } = await import('../features/matchmaking/matchmaking.store.js')
 const { useChatStore } = await import('../features/chat/chat.store.js')
 const { usePreferencesStore } = await import('../features/preferences/preferences.store.js')
+const { sendChatMessage } = await import('../features/chat/services/chat.socket.js')
 
 function renderApp(initialEntry = '/') {
   render(
@@ -50,7 +74,7 @@ function renderApp(initialEntry = '/') {
   )
 }
 
-describe('landing -> searching -> matched navigation', () => {
+describe('landing -> searching -> chat navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useFakeTimers({
@@ -58,7 +82,7 @@ describe('landing -> searching -> matched navigation', () => {
       toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
     })
     useMatchmakingStore.setState({ status: 'idle', roomId: null, partner: null, errorMessage: null })
-    useChatStore.setState({ status: 'idle', stranger: null, messages: [] })
+    useChatStore.setState({ status: 'idle', messages: [], partnerTyping: false })
     usePreferencesStore.setState({ selfGender: null, gender: 'everyone', locationScope: 'worldwide' })
   })
 
@@ -78,50 +102,23 @@ describe('landing -> searching -> matched navigation', () => {
     expect(screen.getByText(/finding someone interesting/i)).toBeInTheDocument()
   })
 
-  it('automatically moves from searching to the matched screen on a matchmaking:matched event', async () => {
+  it('automatically moves from searching to the real chat screen on a matchmaking:matched event', async () => {
     renderApp('/searching')
 
     expect(screen.getByText(/finding someone interesting/i)).toBeInTheDocument()
 
     act(() => {
-      handlers.matched({ roomId: 'room-1', partner: { country: 'Japan' } })
+      mmHandlers.matched({ roomId: 'room-1', partner: { country: 'JP' } })
     })
 
     await waitFor(() => {
-      expect(screen.getByText(/you.re connected/i)).toBeInTheDocument()
+      expect(screen.getByText('Stranger')).toBeInTheDocument()
     })
-    expect(screen.getByText(/Japan/)).toBeInTheDocument()
+    expect(screen.getByText('Japan')).toBeInTheDocument()
   })
 
-  it('a partner-disconnected event from the matched screen moves to the disconnected screen', async () => {
-    useMatchmakingStore.setState({ status: 'matched', roomId: 'room-1', partner: { country: 'Japan' } })
-    renderApp('/matched')
-
-    act(() => {
-      handlers.partnerDisconnected()
-    })
-
-    await waitFor(() => {
-      expect(screen.getByText(/stranger disconnected/i)).toBeInTheDocument()
-    })
-  })
-})
-
-describe('mock chat flow (Phase 2, unaffected by real matchmaking)', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({
-      shouldAdvanceTime: true,
-      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
-    })
-    useChatStore.setState({ status: 'idle', stranger: null, messages: [] })
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('sending a message shows it in the thread and a reply arrives later', async () => {
-    useChatStore.getState().startConversation({ id: 'mock-1', country: 'Japan', flag: '🇯🇵' })
+  it('sending a message shows it optimistically, and an incoming chat:message renders too', async () => {
+    useMatchmakingStore.setState({ status: 'matched', roomId: 'room-1', partner: { country: 'JP' } })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderApp('/chat')
 
@@ -130,18 +127,37 @@ describe('mock chat flow (Phase 2, unaffected by real matchmaking)', () => {
     await user.click(screen.getByRole('button', { name: /send message/i }))
 
     expect(screen.getByText('hello!')).toBeInTheDocument()
+    expect(sendChatMessage).toHaveBeenCalledWith({ text: 'hello!', clientMessageId: expect.any(String) })
 
-    await vi.advanceTimersByTimeAsync(3500)
-    expect(useChatStore.getState().messages.some((m) => m.kind === 'incoming')).toBe(true)
+    act(() => {
+      chatHandlers.message({ id: 'srv-1', text: 'hi back', timestamp: Date.now() })
+    })
+
+    expect(screen.getByText('hi back')).toBeInTheDocument()
   })
 
   it('End chat navigates to the disconnected screen', async () => {
-    useChatStore.getState().startConversation({ id: 'mock-1', country: 'Japan', flag: '🇯🇵' })
+    useMatchmakingStore.setState({ status: 'matched', roomId: 'room-1', partner: { country: 'JP' } })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderApp('/chat')
 
     await user.click(screen.getByRole('button', { name: /end chat/i }))
 
-    expect(screen.getByText(/stranger disconnected/i)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByText(/stranger disconnected/i)).toBeInTheDocument()
+    })
+  })
+
+  it('a matchmaking:partner-disconnected event while chatting moves to the disconnected screen', async () => {
+    useMatchmakingStore.setState({ status: 'matched', roomId: 'room-1', partner: { country: 'JP' } })
+    renderApp('/chat')
+
+    act(() => {
+      mmHandlers.partnerDisconnected()
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText(/stranger disconnected/i)).toBeInTheDocument()
+    })
   })
 })

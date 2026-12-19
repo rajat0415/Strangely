@@ -45,6 +45,13 @@ export const config = {
   matchmakingCandidateScanLimit: Number(process.env.MATCHMAKING_CANDIDATE_SCAN_LIMIT) || 50,
   // Max candidates handed to the atomic reservation script per attempt.
   matchmakingShortlistLimit: Number(process.env.MATCHMAKING_SHORTLIST_LIMIT) || 10,
+
+  // Per-session sliding-window message rate limit (chat:send).
+  chatRateLimitMaxMessages: Number(process.env.CHAT_RATE_LIMIT_MAX_MESSAGES) || 20,
+  chatRateLimitWindowSeconds: Number(process.env.CHAT_RATE_LIMIT_WINDOW_SECONDS) || 10,
+  // How long a (sessionId, clientMessageId) pair is remembered to make
+  // retried chat:send calls safe to resend without double-delivery.
+  chatMessageDedupTtlSeconds: Number(process.env.CHAT_MESSAGE_DEDUP_TTL_SECONDS) || 120,
 }
 
 /**

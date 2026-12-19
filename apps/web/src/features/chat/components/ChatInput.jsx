@@ -1,37 +1,76 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ArrowUp } from 'lucide-react'
 
 import { MESSAGE_MAX_LENGTH } from '@anonymous-chat/shared'
 
-export function ChatInput({ onSend, disabled }) {
+const TYPING_STOP_DELAY_MS = 2000
+
+export function ChatInput({ onSend, onTyping, onTypingStop, disabled }) {
   const [value, setValue] = useState('')
+  const typingStopTimeoutRef = useRef(null)
+
+  function clearTypingStopTimer() {
+    if (typingStopTimeoutRef.current) {
+      clearTimeout(typingStopTimeoutRef.current)
+      typingStopTimeoutRef.current = null
+    }
+  }
+
+  function handleChange(e) {
+    setValue(e.target.value)
+
+    if (e.target.value.trim()) {
+      onTyping?.()
+      clearTypingStopTimer()
+      typingStopTimeoutRef.current = setTimeout(() => {
+        onTypingStop?.()
+      }, TYPING_STOP_DELAY_MS)
+    } else {
+      clearTypingStopTimer()
+      onTypingStop?.()
+    }
+  }
+
+  function submit() {
+    const trimmed = value.trim()
+    if (!trimmed || disabled) return
+    clearTypingStopTimer()
+    onTypingStop?.()
+    onSend(trimmed)
+    setValue('')
+  }
 
   function handleSubmit(e) {
     e.preventDefault()
-    const trimmed = value.trim()
-    if (!trimmed || disabled) return
-    onSend(trimmed)
-    setValue('')
+    submit()
+  }
+
+  function handleKeyDown(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      submit()
+    }
   }
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="sticky bottom-0 bg-light-surface-container-lowest border-t border-light-surface-container-high px-4 sm:px-6 py-3.5 sm:rounded-b-lg flex items-center gap-2.5"
+      className="sticky bottom-0 bg-light-surface-container-lowest border-t border-light-surface-container-high px-4 sm:px-6 py-3.5 sm:rounded-b-lg flex items-end gap-2.5"
     >
       <label htmlFor="message-input" className="sr-only">
         Write a message
       </label>
-      <input
+      <textarea
         id="message-input"
-        type="text"
+        rows={1}
         autoComplete="off"
         maxLength={MESSAGE_MAX_LENGTH}
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={handleChange}
+        onKeyDown={handleKeyDown}
         disabled={disabled}
-        placeholder={disabled ? 'Stranger disconnected' : 'Write a message...'}
-        className="flex-1 px-3.5 py-2.5 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:outline-none focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change disabled:opacity-60"
+        placeholder={disabled ? 'Stranger disconnected' : 'Write a message... (Shift+Enter for a new line)'}
+        className="flex-1 resize-none max-h-32 px-3.5 py-2.5 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:outline-none focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change disabled:opacity-60"
       />
       <button
         type="submit"
