@@ -31,7 +31,7 @@ export function LocationPreference() {
           selected={isSpecific}
           onSelect={() => setLocationScope('same_country')}
           icon={MapPin}
-          label="Same country"
+          label="Specific country"
         />
       </SegmentedGroup>
 

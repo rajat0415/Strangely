@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
@@ -97,16 +97,16 @@ describe('landing -> searching -> chat navigation', () => {
 
     expect(screen.getByRole('button', { name: /start chatting/i })).toBeDisabled()
 
-    await user.click(screen.getByRole('radio', { name: 'Man' }))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Your gender' })).getByRole('radio', { name: 'Men' }))
     await user.click(screen.getByRole('button', { name: /start chatting/i }))
 
-    expect(screen.getByText(/finding someone interesting/i)).toBeInTheDocument()
+    expect(screen.getByText(/finding someone to talk to/i)).toBeInTheDocument()
   })
 
   it('automatically moves from searching to the real chat screen on a matchmaking:matched event', async () => {
     renderApp('/searching')
 
-    expect(screen.getByText(/finding someone interesting/i)).toBeInTheDocument()
+    expect(screen.getByText(/finding someone to talk to/i)).toBeInTheDocument()
 
     act(() => {
       mmHandlers.matched({ roomId: 'room-1', partner: { country: 'JP' } })
@@ -167,7 +167,7 @@ describe('landing -> searching -> chat navigation', () => {
       useMatchmakingStore.setState({ status: 'searching', roomId: null, partner: null, errorMessage: null })
       renderApp('/searching')
 
-      expect(screen.getByText(/finding someone interesting/i)).toBeInTheDocument()
+      expect(screen.getByText(/finding someone to talk to/i)).toBeInTheDocument()
       expect(startMatchmaking).not.toHaveBeenCalled()
     })
 

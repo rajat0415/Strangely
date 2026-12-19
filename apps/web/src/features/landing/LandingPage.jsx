@@ -29,7 +29,7 @@ export function LandingPage() {
         <div className="w-full max-w-xl flex flex-col items-center text-center gap-8 sm:gap-10">
           <div className="flex flex-col items-center gap-4">
             <h1 className="font-display text-display-lg-mobile sm:text-display-lg text-light-on-surface text-balance">
-              One stranger. One conversation. Anything can happen.
+              The world is one conversation away.
             </h1>
             <p className="font-body text-body-lg text-light-on-surface-variant max-w-md text-pretty">
               Meet someone new anywhere in the world in seconds. Real-time, one-on-one text

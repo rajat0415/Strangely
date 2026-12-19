@@ -94,7 +94,7 @@ export function SearchingPage() {
 
           <div className="flex flex-col items-center gap-2">
             <h1 className="font-headline text-headline-md text-light-on-surface text-balance">
-              Finding someone interesting...
+              Finding someone to talk to...
             </h1>
             <p className="font-body text-body-md text-light-on-surface-variant text-pretty">
               Matching you with an available stranger now.

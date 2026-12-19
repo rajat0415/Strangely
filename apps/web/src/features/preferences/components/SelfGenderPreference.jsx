@@ -2,8 +2,8 @@ import { RadioCard, SegmentedGroup } from '../../../components/ui/RadioCard.jsx'
 import { usePreferencesStore } from '../preferences.store.js'
 
 const OPTIONS = [
-  { value: 'man', label: 'Man' },
-  { value: 'woman', label: 'Woman' },
+  { value: 'man', label: 'Men' },
+  { value: 'woman', label: 'Women' },
   { value: 'other', label: 'Other' },
 ]
 
