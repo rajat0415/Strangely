@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react'
 
 import { socket } from '../lib/socket.js'
 
-/** Live count of concurrently connected clients, pushed by the server over
- * the `presence:count` socket event. Returns null until the first value
- * arrives so callers can render a loading state instead of a fake number. */
+/** Live count of concurrently connected clients. Combines the server's
+ * `presence:count` push (for live updates while mounted) with an explicit
+ * `presence:count:get` request on mount — the push alone would miss the
+ * value broadcast at connection time, since that happens before this
+ * component's listener exists. Returns null only for the brief instant
+ * before that request's ack arrives, so callers never have to render a
+ * placeholder in place of a real number. */
 export function usePresenceCount() {
   const [count, setCount] = useState(null)
 
@@ -12,6 +16,10 @@ export function usePresenceCount() {
     function handleCount(value) {
       setCount(value)
     }
+
+    socket.emit('presence:count:get', {}, (value) => {
+      if (typeof value === 'number') setCount(value)
+    })
 
     socket.on('presence:count', handleCount)
     return () => {
