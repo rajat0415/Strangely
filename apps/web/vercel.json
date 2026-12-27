@@ -1,3 +1,7 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "https://strangely-s3zo.onrender.com/api/$1" },
+    { "source": "/socket.io/(.*)", "destination": "https://strangely-s3zo.onrender.com/socket.io/$1" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }

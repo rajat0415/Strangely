@@ -21,6 +21,7 @@ export function SessionGate({ children }) {
   const retry = useSessionStore((s) => s.retry)
   const recover = useMatchmakingStore((s) => s.recover)
   const [recovered, setRecovered] = useState(false)
+  const [connectError, setConnectError] = useState(null)
 
   useEffect(() => {
     init()
@@ -33,6 +34,7 @@ export function SessionGate({ children }) {
     }
 
     let active = true
+    setConnectError(null)
 
     function handleConnect() {
       recover().finally(() => {
@@ -40,16 +42,22 @@ export function SessionGate({ children }) {
       })
     }
 
+    function handleConnectError(err) {
+      if (active) setConnectError(err.message || 'Could not connect')
+    }
+
     if (socket.connected) {
       handleConnect()
     } else {
       socket.once('connect', handleConnect)
+      socket.on('connect_error', handleConnectError)
       socket.connect()
     }
 
     return () => {
       active = false
       socket.off('connect', handleConnect)
+      socket.off('connect_error', handleConnectError)
       socket.disconnect()
     }
   }, [status, recover])
@@ -60,6 +68,18 @@ export function SessionGate({ children }) {
 
   if (status === 'error') {
     return <SessionErrorScreen onRetry={retry} error={error} />
+  }
+
+  if (connectError) {
+    return (
+      <SessionErrorScreen
+        onRetry={() => {
+          setConnectError(null)
+          retry()
+        }}
+        error={connectError}
+      />
+    )
   }
 
   if (!recovered) {
